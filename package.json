@@ -2,7 +2,7 @@
   "name": "ball-vs-ball",
   "private": true,
   "version": "1.0.0",
-  "homepage": "https://YOUR_GITHUB_USERNAME.github.io/YOUR_REPO_NAME",
+  "homepage": "https://stack-09017.github.io/ball-vs-ball-online/",
   "type": "module",
   "scripts": {
     "dev": "vite --port 3000 --host 0.0.0.0",
@@ -11,7 +11,8 @@
     "deploy": "gh-pages -d dist",
     "preview": "vite preview --port 3000 --host 0.0.0.0",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "esbuild worker/src/security.test.ts --bundle --platform=node --format=esm --outfile=dist-test/security.test.mjs && node --test dist-test/security.test.mjs && rm -rf dist-test"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

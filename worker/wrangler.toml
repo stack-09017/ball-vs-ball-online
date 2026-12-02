@@ -3,17 +3,27 @@ main = "src/index.ts"
 compatibility_date = "2026-01-01"
 
 [vars]
-# Override in production using: npx wrangler secret put JWT_SECRET
-JWT_SECRET = "ball_vs_ball_dev_secret_change_in_production"
-ALLOWED_ORIGIN = "*"
-# Optional: paste your Google OAuth 2.0 Web Client ID to strictly verify Google Login audience (`aud`)
+# Strict CORS origin allowlist (comma-separated). Never use '*' in production.
+ALLOWED_ORIGIN = "https://stack-09017.github.io,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+# Paste your Google OAuth 2.0 Web Client ID to strictly verify Google GIS ID token audience (`aud`)
 GOOGLE_CLIENT_ID = ""
+
+# Set all private signing & encryption secrets via Wrangler Secrets (never commit literal secrets):
+#   npx wrangler secret put JWT_SECRET
+#   npx wrangler secret put GUEST_HMAC_SECRET
+#   npx wrangler secret put BALANCE_ENC_KEY
+#   npx wrangler secret put LOCAL_SYNC_HMAC_SECRET
 
 [[d1_databases]]
 binding = "DB"
 database_name = "ball-vs-ball-db"
 # Replace with the database_id output by: npx wrangler d1 create ball-vs-ball-db
 database_id = "YOUR_D1_DATABASE_ID"
+
+# Optional: bind a Workers KV namespace for globally distributed IP rate limiting across edge PoPs
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT_KV"
+# id = "YOUR_RATE_LIMIT_KV_ID"
 
 [durable_objects]
 bindings = [

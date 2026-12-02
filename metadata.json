@@ -1,6 +1,6 @@
 {
-  "name": "Ball VS Ball Online",
-  "description": "Play Ball VS Ball online free in your browser. Fast-paced web arcade ball battle with instant unblocked access, smooth physics, dual abilities, and no download required.",
+  "name": "Ball vs Ball Online",
+  "description": "Play Ball vs Ball Online free in your browser. Draft from 3 fighter balls, spin the Arena Roulette across 10 unique physics arenas, and battle 1v1 online or vs AI.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

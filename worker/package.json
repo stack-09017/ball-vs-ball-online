@@ -9,6 +9,8 @@
     "db:create": "wrangler d1 create ball-vs-ball-db",
     "db:migrate:local": "wrangler d1 execute ball-vs-ball-db --local --file=./schema.sql",
     "db:migrate:remote": "wrangler d1 execute ball-vs-ball-db --remote --file=./schema.sql",
+    "db:migrate:0001:local": "wrangler d1 execute ball-vs-ball-db --local --file=./migrations/0001_security_and_economy.sql",
+    "db:migrate:0001:remote": "wrangler d1 execute ball-vs-ball-db --remote --file=./migrations/0001_security_and_economy.sql",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

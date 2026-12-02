@@ -1,5 +1,320 @@
 @import "tailwindcss";
 
+:root {
+  --bg-obsidian: #07090E;
+  --surface-elevated: #0E131F;
+  --surface-slab: #161E2E;
+  --surface-slab-hover: #1D283D;
+  --accent-sky: #38BDF8;
+  --accent-cobalt: #2563EB;
+  --accent-gold: #FBBF24;
+  --accent-amber: #F97316;
+  --accent-crimson: #F43F5E;
+  --accent-emerald: #10B981;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+}
+
+body {
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.font-esports {
+  font-family: 'Chakra Petch', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Chamfered Esports Geometry */
+.esports-cut {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+}
+
+.esports-cut-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+
+/* Multi-layered shadow wrapper for clipped chamfered cards & panels */
+.esports-shadow-wrap {
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.72))
+    drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55));
+}
+
+/* 2-Layer Chamfered Frame System (Outer Frame = unbroken 1px gradient border + drop-shadow glow; Inner = clipped metallic fill) */
+.esports-frame,
+.esports-frame-sm {
+  position: relative;
+  display: flex;
+  padding: 1px;
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 180ms ease,
+    background 180ms ease;
+  will-change: transform;
+}
+
+.esports-frame {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+}
+
+.esports-frame-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+
+.esports-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 13.5px) 0,
+    100% 13.5px,
+    100% 100%,
+    13.5px 100%,
+    0 calc(100% - 13.5px)
+  );
+}
+
+.esports-btn-sm {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 8.5px) 0,
+    100% 8.5px,
+    100% 100%,
+    8.5px 100%,
+    0 calc(100% - 8.5px)
+  );
+}
+
+/* Frame Border Gradients + Ambient Outer Glow */
+.esports-frame-primary {
+  background: linear-gradient(135deg, #BAE6FD 0%, #38BDF8 34%, #2563EB 100%);
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 14px rgba(56, 189, 248, 0.34));
+}
+
+.esports-frame-p2 {
+  background: linear-gradient(135deg, #FED7AA 0%, #F97316 38%, #F43F5E 100%);
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 14px rgba(244, 63, 94, 0.34));
+}
+
+.esports-frame-gold {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FDE047 35%, #FBBF24 65%, #F97316 100%);
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 12px rgba(251, 191, 36, 0.32));
+}
+
+.esports-frame-emerald {
+  background: linear-gradient(135deg, #6EE7B7 0%, #10B981 50%, #059669 100%);
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 12px rgba(16, 185, 129, 0.28));
+}
+
+.esports-frame-slab {
+  background: linear-gradient(
+    135deg,
+    rgba(248, 250, 252, 0.28) 0%,
+    rgba(148, 163, 184, 0.28) 52%,
+    rgba(148, 163, 184, 0.16) 100%
+  );
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+}
+
+.esports-frame-crimson {
+  background: linear-gradient(
+    135deg,
+    rgba(251, 113, 133, 0.62) 0%,
+    rgba(244, 63, 94, 0.55) 55%,
+    rgba(225, 29, 72, 0.48) 100%
+  );
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 12px rgba(244, 63, 94, 0.26));
+}
+
+.esports-frame-muted {
+  background: rgba(148, 163, 184, 0.20);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+
+/* Disabled frame states: desaturated border and zero hover bloom */
+.esports-frame:has(:disabled),
+.esports-frame-sm:has(:disabled),
+.esports-frame:has([aria-disabled='true']),
+.esports-frame-sm:has([aria-disabled='true']) {
+  background: rgba(148, 163, 184, 0.18) !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45)) saturate(0.25) !important;
+  transform: none !important;
+}
+
+/* Desktop-Only Hover States (Prevents Sticky Hover on Mobile Touch) */
+@media (hover: hover) and (pointer: fine) {
+  .esports-frame-primary:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    background: linear-gradient(135deg, #E0F2FE 0%, #7DD3FC 38%, #3B82F6 100%);
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.78))
+      drop-shadow(0 0 14px rgba(56, 189, 248, 0.45));
+  }
+
+  .esports-frame-p2:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    background: linear-gradient(135deg, #FFEDD5 0%, #FB923C 40%, #FB7185 100%);
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.78))
+      drop-shadow(0 0 20px rgba(244, 63, 94, 0.52));
+  }
+
+  .esports-frame-gold:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    background: linear-gradient(135deg, #FFFFFF 0%, #FEF08A 35%, #FBBF24 70%, #F97316 100%);
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.76))
+      drop-shadow(0 0 18px rgba(251, 191, 36, 0.52));
+  }
+
+  .esports-frame-emerald:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    background: linear-gradient(135deg, #A7F3D0 0%, #34D399 50%, #10B981 100%);
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.76))
+      drop-shadow(0 0 16px rgba(16, 185, 129, 0.44));
+  }
+
+  .esports-frame-slab:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    background: linear-gradient(
+      135deg,
+      rgba(125, 211, 252, 0.72) 0%,
+      rgba(56, 189, 248, 0.46) 52%,
+      rgba(37, 99, 235, 0.45) 100%
+    );
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.75))
+      drop-shadow(0 0 14px rgba(56, 189, 248, 0.25));
+  }
+
+  .esports-frame-slab-amber:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    background: linear-gradient(
+      135deg,
+      rgba(253, 224, 71, 0.65) 0%,
+      rgba(249, 115, 22, 0.38) 55%,
+      rgba(251, 191, 36, 0.45) 100%
+    );
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.75))
+      drop-shadow(0 0 16px rgba(249, 115, 22, 0.30));
+  }
+
+  .esports-frame-slab-emerald:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    background: linear-gradient(
+      135deg,
+      rgba(110, 231, 183, 0.65) 0%,
+      rgba(16, 185, 129, 0.38) 55%,
+      rgba(52, 211, 153, 0.45) 100%
+    );
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.75))
+      drop-shadow(0 0 16px rgba(16, 185, 129, 0.30));
+  }
+
+  .esports-frame-crimson:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    background: linear-gradient(135deg, #FDA4AF 0%, #F43F5E 55%, #E11D48 100%);
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.75))
+      drop-shadow(0 0 16px rgba(244, 63, 94, 0.44));
+  }
+
+  .esports-frame-rail:hover:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+    transform: translateX(4px);
+    transition: transform 160ms ease-out, filter 180ms ease, background 180ms ease;
+  }
+}
+
+.esports-frame:active:not(:has(:disabled)):not(:has([aria-disabled='true'])),
+.esports-frame-sm:active:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85));
+}
+
+.esports-frame-rail:active:not(:has(:disabled)):not(:has([aria-disabled='true'])) {
+  transform: translateX(2px) translateY(1.5px) scale(0.985);
+  transition: transform 60ms ease-out;
+}
+
+.esports-frame-sm:has(:focus-visible),
+.esports-frame:has(:focus-visible) {
+  filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0))
+    drop-shadow(0 0 16px rgba(56, 189, 248, 0.85));
+}
+
+/* Subtle diagonal carbon/scanline tech micro-texture */
+.esports-tech-texture {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 100%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+}
+
+.esports-surface {
+  position: relative;
+  background-color: var(--surface-elevated);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 100%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+.esports-slab {
+  position: relative;
+  background-color: var(--surface-slab);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 100%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
 @keyframes roundCountdownBar {
   0% {
     width: 100%;
@@ -11,25 +326,758 @@
 
 .fighting-backdrop {
   background:
-    radial-gradient(circle at 18% 20%, rgba(14, 165, 233, 0.22), transparent 45%),
-    radial-gradient(circle at 82% 78%, rgba(249, 115, 22, 0.2), transparent 46%),
-    radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 0.5), #020617 75%);
+    radial-gradient(circle at 18% 20%, rgba(56, 189, 248, 0.12), transparent 45%),
+    radial-gradient(circle at 82% 78%, rgba(244, 63, 94, 0.11), transparent 46%),
+    radial-gradient(circle at 50% 50%, rgba(14, 19, 31, 0.55), var(--bg-obsidian) 78%);
 }
 
 .fighting-glass-panel {
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  background-color: rgba(14, 19, 31, 0.94);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 100%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.arena-hud-panel {
+  position: relative;
+  background-color: rgba(14, 19, 31, 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 28px 72px rgba(0, 0, 0, 0.86),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.arena-hud-grid-overlay {
+  background-image:
+    linear-gradient(to right, #ffffff 1px, transparent 1px),
+    linear-gradient(to bottom, #ffffff 1px, transparent 1px);
+  background-size: 28px 28px;
+  opacity: 0.035;
+}
+
+@keyframes arenaHeroSheenCycle {
+  0%, 76% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  96%, 100% {
+    transform: translateX(440%) skewX(-22deg);
+  }
+}
+
+@keyframes arenaVsPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes arenaStaggerEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes arenaStepCrossFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.arena-vs-glow {
+  animation: arenaVsPulse 3.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Homescreen BALL VS BALL Animated Esports Emblem */
+@keyframes logoBallSlamLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes logoBallSlamRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes logoClashFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.42);
+  }
+  28% {
+    opacity: 0.96;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.52);
+  }
+}
+
+@keyframes logoClashRing {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  24% {
+    opacity: 0.9;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.95);
+  }
+}
+
+@keyframes logoMetallicSweep {
+  0%, 74% {
+    opacity: 0;
+    transform: translate3d(-150%, 0, 0) skewX(-24deg);
+  }
+  80% {
+    opacity: 0.92;
+  }
+  92% {
+    opacity: 0.92;
+  }
+  98%, 100% {
+    opacity: 0;
+    transform: translate3d(420%, 0, 0) skewX(-24deg);
+  }
+}
+
+@keyframes logoVsAuraBreathe {
+  0%, 100% {
+    opacity: 0.62;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes logoSparkDriftA {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.45);
+  }
+  18% {
+    opacity: 0.95;
+    transform: translate3d(4px, -6px, 0) scale(1);
+  }
+  80% {
+    opacity: 0.35;
+    transform: translate3d(13px, -21px, 0) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(16px, -26px, 0) scale(0.2);
+  }
+}
+
+@keyframes logoSparkDriftB {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.45);
+  }
+  20% {
+    opacity: 0.9;
+    transform: translate3d(-5px, 6px, 0) scale(1);
+  }
+  82% {
+    opacity: 0.3;
+    transform: translate3d(-13px, 20px, 0) scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-16px, 25px, 0) scale(0.2);
+  }
+}
+
+@keyframes logoSparkDriftC {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  22% {
+    opacity: 0.85;
+    transform: translate3d(6px, 4px, 0) scale(0.95);
+  }
+  82% {
+    opacity: 0.25;
+    transform: translate3d(15px, 14px, 0) scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(18px, 18px, 0) scale(0.15);
+  }
+}
+
+.arena-logo-ball-left {
+  animation: logoBallSlamLeft 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.arena-logo-ball-right {
+  animation: logoBallSlamRight 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.arena-logo-clash-flash {
+  animation: logoClashFlash 280ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+  will-change: transform, opacity;
+}
+
+.arena-logo-clash-ring {
+  animation: logoClashRing 280ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+  will-change: transform, opacity;
+}
+
+.arena-logo-sweep-mask {
+  -webkit-mask-image: radial-gradient(ellipse 92% 78% at 50% 50%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 92% 78% at 50% 50%, #000 45%, transparent 100%);
+}
+
+.arena-logo-sweep {
+  animation: logoMetallicSweep 4.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.arena-logo-vs-aura {
+  animation: logoVsAuraBreathe 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.arena-logo-spark-a {
+  animation: logoSparkDriftA 2.6s ease-out 260ms infinite;
+  will-change: transform, opacity;
+}
+
+.arena-logo-spark-b {
+  animation: logoSparkDriftB 3.1s ease-out 780ms infinite;
+  will-change: transform, opacity;
+}
+
+.arena-logo-spark-c {
+  animation: logoSparkDriftC 2.9s ease-out 1350ms infinite;
+  will-change: transform, opacity;
+}
+
+.arena-logo-vs-shield-outer {
+  clip-path: polygon(50% 0%, 94% 22%, 88% 74%, 50% 100%, 12% 74%, 6% 22%);
+  transform: skewX(-8deg);
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.arena-logo-vs-shield-inner {
+  clip-path: polygon(50% 0%, 94% 22%, 88% 74%, 50% 100%, 12% 74%, 6% 22%);
+}
+
+.arena-logo-slash {
+  transform: rotate(22deg);
+  transition: transform 180ms ease, filter 180ms ease, opacity 180ms ease;
+}
+
+.arena-logo-vs-aura-wrap {
+  transition: transform 180ms ease, filter 180ms ease, opacity 180ms ease;
+}
+
+.arena-logo-emblem:hover .arena-logo-slash {
+  transform: rotate(22deg) scaleY(1.16) scaleX(1.3);
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 14px rgba(56, 189, 248, 0.65));
+}
+
+.arena-logo-emblem:hover .arena-logo-vs-aura-wrap {
+  transform: scale(1.16);
+  filter: brightness(1.35);
+}
+
+.arena-logo-emblem:hover .arena-logo-vs-shield-outer {
+  transform: skewX(-8deg) scale(1.05);
+}
+
+.arena-logo-energy-rule {
+  clip-path: polygon(0% 50%, 6% 0%, 94% 0%, 100% 50%, 94% 100%, 6% 100%);
+}
+
+.arena-stagger-item {
+  animation: arenaStaggerEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.arena-step-enter {
+  animation: arenaStepCrossFade 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes arenaDraftShuffleIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.arena-draft-shuffle-in {
+  animation: arenaDraftShuffleIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Open-Stage Directional Scrim: crisp left-to-right fade on desktop, top+bottom framing on mobile portrait */
+.arena-open-stage-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(7, 9, 14, 0.84) 0%,
+    rgba(7, 9, 14, 0.2) 26%,
+    rgba(7, 9, 14, 0.2) 46%,
+    rgba(7, 9, 14, 0.9) 78%,
+    rgba(7, 9, 14, 0.97) 100%
+  );
+}
+
+@media (min-width: 768px) {
+  .arena-open-stage-scrim {
+    background: linear-gradient(
+      90deg,
+      rgba(7, 9, 14, 0.92) 0%,
+      rgba(7, 9, 14, 0.62) 38%,
+      rgba(7, 9, 14, 0.1) 75%,
+      transparent 100%
+    );
+  }
+}
+
+/* Left-Rail Kinetic Hover Wipe + 6px Right Nudge */
+.btn-arena-rail {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 160ms ease,
+    background-color 160ms ease,
+    box-shadow 180ms ease;
+  will-change: transform;
+}
+
+.btn-arena-rail::before {
+  content: '';
+  position: absolute;
+  top: -30%;
+  left: -65%;
+  width: 48%;
+  height: 160%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 100%
+  );
+  transform: translateX(0) skewX(-22deg);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.btn-arena-rail:hover:not(:disabled) {
+  transform: translateX(6px);
+}
+
+.btn-arena-rail:hover:not(:disabled)::before {
+  transform: translateX(360%) skewX(-22deg);
+}
+
+.btn-arena-rail:active:not(:disabled) {
+  transform: translateX(3px) scale(0.99);
+}
+
+/* Broadcast Roulette Edge Fade Mask */
+.esports-roulette-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 15%, black 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 15%, black 85%, transparent);
+}
+
+/* Vertical Slot-Machine Reel Edge Fade Mask */
+.esports-vertical-reel-mask {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 20%, black 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, black 20%, black 80%, transparent 100%);
+}
+
+@keyframes arenaCrimsonLockFlash {
+  0% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      inset 0 0 0 2px #F43F5E,
+      inset 0 0 42px rgba(244, 63, 94, 0.6);
+  }
+  40% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
+      inset 0 0 0 2.5px #FB7185,
+      inset 0 0 54px rgba(244, 63, 94, 0.72);
+  }
+  100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 0 0 1.5px #F43F5E,
+      inset 0 0 24px rgba(244, 63, 94, 0.32);
+  }
+}
+
+.arena-crimson-lock-flash {
+  animation: arenaCrimsonLockFlash 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Tier 6: Custom Chamfered Obsidian Range Slider */
+.esports-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  background: linear-gradient(180deg, #07090E 0%, #0E131F 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 4px) 0,
+    100% 4px,
+    100% 100%,
+    4px 100%,
+    0 calc(100% - 4px)
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.esports-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(180deg, #38BDF8 0%, #2563EB 100%);
+  border: 1.5px solid #F8FAFC;
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+  cursor: pointer;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .esports-range::-webkit-slider-thumb:hover {
+    transform: scale(1.16);
+    filter: brightness(1.15);
+  }
+}
+
+.esports-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(180deg, #38BDF8 0%, #2563EB 100%);
+  border: 1.5px solid #F8FAFC;
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+  cursor: pointer;
+}
+
+@keyframes arenaDrawerSlideIn {
+  0% {
+    opacity: 0.4;
+    transform: translateX(100%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.arena-drawer-slide-in {
+  animation: arenaDrawerSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Shared 6-Tier Esports Button Foundation */
+.btn-arena-primary,
+.btn-arena-primary-p2,
+.btn-arena-gold,
+.btn-arena-slab,
+.btn-arena-utility,
+.btn-arena-danger {
+  position: relative;
+  overflow: hidden;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 180ms ease;
+  will-change: transform;
+}
+
+/* Tier 1 — Primary Electric CTA (.btn-arena-primary) */
+.btn-arena-primary {
+  min-height: 48px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: #FFFFFF;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 42%),
+    linear-gradient(135deg, #38BDF8 0%, #2563EB 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 0 rgba(3, 7, 18, 0.48);
+  text-shadow: 0 1px 2px rgba(3, 7, 18, 0.6);
+}
+
+/* P2 / Crimson-Amber Clash CTA Variant */
+.btn-arena-primary-p2 {
+  min-height: 48px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: #FFFFFF;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0) 42%),
+    linear-gradient(135deg, #F97316 0%, #F43F5E 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 0 rgba(3, 7, 18, 0.48);
+  text-shadow: 0 1px 2px rgba(3, 7, 18, 0.6);
+}
+
+/* Tier 2 — Molten Gold Economy & Special CTA (.btn-arena-gold)
+   CRITICAL WCAG AAA Contrast Rule: Deep Obsidian (#07090E) bold text & icons on Molten Gold -> Solar Amber fill */
+.btn-arena-gold {
+  min-height: 44px;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+  color: #07090E !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 38%),
+    linear-gradient(135deg, #FBBF24 0%, #F97316 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 251, 235, 0.68),
+    inset 0 -2px 0 rgba(120, 53, 15, 0.45);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.btn-arena-gold svg {
+  color: #07090E;
+}
+
+/* Specular Light-Wipe Overlay (380ms cubic-bezier(0.16, 1, 0.3, 1)) */
+.btn-arena-primary::after,
+.btn-arena-primary-p2::after,
+.btn-arena-gold::after,
+.btn-arena-slab::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: -45%;
+  width: 34%;
+  height: 150%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-140%) skewX(-22deg);
+  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.btn-arena-slab::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+}
+
+/* Tier 3 — Left-Rail Navigation Slabs (.btn-arena-slab) */
+.btn-arena-slab {
+  min-height: 48px;
+  letter-spacing: 0.06em;
+  color: #F8FAFC;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 45%),
+    linear-gradient(135deg, #141C2B 0%, #0E131F 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 0 rgba(7, 9, 14, 0.5);
+}
+
+.btn-arena-slab .slab-chevron {
+  transition: transform 160ms ease-out, color 160ms ease-out;
+}
+
+/* Tier 4 — Secondary & Utility Controls (.btn-arena-utility) */
+.btn-arena-utility {
+  min-height: 44px;
+  letter-spacing: 0.06em;
+  color: #F8FAFC;
+  background-color: rgba(14, 19, 31, 0.88);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.01) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 -1px 0 rgba(7, 9, 14, 0.45);
+}
+
+/* Tier 5 — Danger & Exit Controls (.btn-arena-danger) */
+.btn-arena-danger {
+  min-height: 44px;
+  letter-spacing: 0.06em;
+  color: #FFE4E6;
+  background-color: #140D13;
+  background-image: linear-gradient(180deg, rgba(244, 63, 94, 0.16) 0%, rgba(244, 63, 94, 0.08) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(253, 164, 175, 0.28),
+    inset 0 -1px 0 rgba(7, 9, 14, 0.55);
+}
+
+/* Desktop-Only Button Hovers (@media (hover: hover) and (pointer: fine)) */
+@media (hover: hover) and (pointer: fine) {
+  .btn-arena-primary:hover:not(:disabled):not([aria-disabled='true']) {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.58),
+      inset 0 -2px 0 rgba(3, 7, 18, 0.5);
+  }
+
+  .btn-arena-primary-p2:hover:not(:disabled):not([aria-disabled='true']) {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.54),
+      inset 0 -2px 0 rgba(3, 7, 18, 0.5);
+  }
+
+  .btn-arena-gold:hover:not(:disabled):not([aria-disabled='true']) {
+    color: #07090E !important;
+    filter: brightness(1.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      inset 0 -2px 0 rgba(120, 53, 15, 0.5);
+  }
+
+  .btn-arena-slab:hover:not(:disabled):not([aria-disabled='true']) {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 48%),
+      linear-gradient(135deg, #1B263B 0%, #131B2E 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -2px 0 rgba(7, 9, 14, 0.5);
+  }
+
+  .btn-arena-slab:hover:not(:disabled):not([aria-disabled='true']) .slab-chevron {
+    transform: translateX(3px);
+    color: #F8FAFC;
+  }
+
+  .btn-arena-utility:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: rgba(23, 32, 51, 0.94);
+    color: #FFFFFF;
+    box-shadow:
+      inset 0 1px 0 rgba(125, 211, 252, 0.32),
+      inset 0 -1px 0 rgba(7, 9, 14, 0.45);
+  }
+
+  .btn-arena-danger:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: #23111B;
+    background-image: linear-gradient(180deg, rgba(244, 63, 94, 0.26) 0%, rgba(244, 63, 94, 0.14) 100%);
+    color: #FDA4AF;
+    box-shadow:
+      inset 0 1px 0 rgba(253, 164, 175, 0.45),
+      inset 0 -1px 0 rgba(7, 9, 14, 0.55);
+  }
+
+  .btn-arena-primary:hover:not(:disabled):not([aria-disabled='true'])::after,
+  .btn-arena-primary-p2:hover:not(:disabled):not([aria-disabled='true'])::after,
+  .btn-arena-gold:hover:not(:disabled):not([aria-disabled='true'])::after,
+  .btn-arena-slab:hover:not(:disabled):not([aria-disabled='true'])::after {
+    transform: translateX(440%) skewX(-22deg);
+  }
+}
+
+/* Tactile Press (:active): Physical 1.5px downward press + 0.985 scale compression over 60ms */
+.btn-arena-primary:active:not(:disabled):not([aria-disabled='true']),
+.btn-arena-primary-p2:active:not(:disabled):not([aria-disabled='true']),
+.btn-arena-gold:active:not(:disabled):not([aria-disabled='true']),
+.btn-arena-slab:active:not(:disabled):not([aria-disabled='true']),
+.btn-arena-utility:active:not(:disabled):not([aria-disabled='true']),
+.btn-arena-danger:active:not(:disabled):not([aria-disabled='true']),
+button.esports-btn:active:not(:disabled):not([aria-disabled='true']),
+button.esports-btn-sm:active:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(1.5px) scale(0.985);
+  transition: transform 60ms ease-out;
+}
+
+/* Disabled Button State: 0.42 opacity, desaturated, zero hover animation */
+.btn-arena-primary:disabled,
+.btn-arena-primary-p2:disabled,
+.btn-arena-gold:disabled,
+.btn-arena-slab:disabled,
+.btn-arena-utility:disabled,
+.btn-arena-danger:disabled,
+button.esports-btn:disabled,
+button.esports-btn-sm:disabled,
+.btn-arena-primary[aria-disabled='true'],
+.btn-arena-gold[aria-disabled='true'],
+.btn-arena-utility[aria-disabled='true'],
+.btn-arena-danger[aria-disabled='true'] {
+  opacity: 0.42 !important;
+  filter: saturate(0.25) !important;
+  cursor: not-allowed !important;
+  transform: none !important;
 }
 
 .fighting-header {
-  font-family: 'Impact', 'Arial Black', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  font-weight: 900;
-  font-style: italic;
+  font-family: 'Chakra Petch', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
   letter-spacing: 0.04em;
-  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.88), 0 2px 2px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.88), 0 1px 2px rgba(0, 0, 0, 0.95);
 }
 
 .roster-grid {
@@ -61,9 +1109,10 @@
 }
 
 .character-card {
-  background: rgba(15, 23, 42, 0.72);
-  border: 1.5px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  background-color: var(--surface-elevated);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.01) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -75,45 +1124,98 @@ select {
   -webkit-tap-highlight-color: transparent;
 }
 
-.character-card:hover {
+button svg,
+[role='button'] svg,
+[role='radio'] svg,
+[role='switch'] svg {
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .character-card:hover {
+    transform: translateY(-4px) scale(1.04);
+    border-color: rgba(56, 189, 248, 0.65) !important;
+    box-shadow: 0 10px 24px rgba(56, 189, 248, 0.28), 0 0 16px rgba(37, 99, 235, 0.42);
+    z-index: 10;
+  }
+
+  .character-card.p2-hover:hover {
+    border-color: var(--accent-amber) !important;
+    box-shadow: 0 10px 24px rgba(249, 115, 22, 0.36), 0 0 16px rgba(244, 63, 94, 0.45);
+  }
+}
+
+/* Crisp 2px Electric Sky #38BDF8 keyboard & gamepad focus highlights (never showing on mouse/touch clicks) */
+button:focus:not(:focus-visible),
+[role='button']:focus:not(:focus-visible),
+[role='radio']:focus:not(:focus-visible),
+[role='switch']:focus:not(:focus-visible),
+.character-card:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+input:focus:not(:focus-visible) {
+  outline: none !important;
+}
+
+button:focus-visible,
+[role='button']:focus-visible,
+[role='radio']:focus-visible,
+[role='switch']:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input[type='range']:focus-visible,
+input[type='checkbox']:focus-visible,
+html[data-input-modality='gamepad'] button:focus,
+html[data-input-modality='gamepad'] [role='button']:focus,
+html[data-input-modality='gamepad'] [role='radio']:focus,
+html[data-input-modality='gamepad'] [role='switch']:focus,
+html[data-input-modality='gamepad'] select:focus,
+html[data-input-modality='gamepad'] input[type='range']:focus {
+  outline: 2px solid #38BDF8 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.28), 0 0 16px rgba(56, 189, 248, 0.45);
+}
+
+.character-card:focus-visible,
+html[data-input-modality='gamepad'] .character-card:focus {
+  outline: 2px solid #38BDF8 !important;
+  outline-offset: 2px;
   transform: translateY(-4px) scale(1.05);
-  border-color: #38bdf8 !important;
-  box-shadow: 0 10px 24px rgba(56, 189, 248, 0.4), 0 0 16px rgba(56, 189, 248, 0.55);
+  border-color: #38BDF8 !important;
+  box-shadow: 0 10px 24px rgba(56, 189, 248, 0.36), 0 0 18px rgba(56, 189, 248, 0.52);
   z-index: 10;
 }
 
-.character-card.p2-hover:hover {
-  border-color: #f97316 !important;
-  box-shadow: 0 10px 24px rgba(249, 115, 22, 0.42), 0 0 16px rgba(249, 115, 22, 0.58);
+.character-card.p2-hover:focus-visible,
+html[data-input-modality='gamepad'] .character-card.p2-hover:focus {
+  outline: 2px solid #F97316 !important;
+  border-color: #F97316 !important;
+  box-shadow: 0 10px 24px rgba(249, 115, 22, 0.38), 0 0 18px rgba(244, 63, 94, 0.52);
 }
 
 .view-active {
   opacity: 1;
-  transform: translateY(0);
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 150ms ease-out;
 }
 
 .view-hidden {
   opacity: 0;
-  transform: translateY(20px);
   pointer-events: none;
   position: absolute;
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 150ms ease-out;
 }
 
 @keyframes victoryFadeIn {
   0% {
     opacity: 0;
-    transform: translateY(18px) scale(0.94);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
 .victory-screen-enter {
-  animation: victoryFadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: victoryFadeIn 150ms ease-out forwards;
 }
 
 @keyframes rematchPulse {
@@ -157,11 +1259,413 @@ select {
   animation: abilityReadyPulseGlow 1.8s ease-in-out infinite;
 }
 
+@keyframes countdownStepPop {
+  0% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 0.96;
+    transform: scale(1);
+  }
+}
+
+.countdown-pop-enter {
+  animation: countdownStepPop 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes scoreGoalPulse {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  28% {
+    transform: scale(1.34);
+    filter: brightness(1.42);
+  }
+  62% {
+    transform: scale(0.96);
+    filter: brightness(1.12);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.score-goal-pulse {
+  display: inline-block;
+  transform-origin: center;
+  animation: scoreGoalPulse 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Top HUD Defeated HP Bar Brief Solar Crimson Flicker & Dim on Fatal KO */
+@keyframes hudHpKoBreak {
+  0% {
+    opacity: 1;
+    filter: brightness(1.45) drop-shadow(0 0 10px rgba(244, 63, 94, 0.9));
+  }
+  18% {
+    opacity: 0.32;
+    filter: brightness(0.75) drop-shadow(0 0 6px rgba(244, 63, 94, 0.7));
+  }
+  36% {
+    opacity: 0.95;
+    filter: brightness(1.35) drop-shadow(0 0 12px rgba(244, 63, 94, 0.95));
+  }
+  58% {
+    opacity: 0.28;
+    filter: brightness(0.65);
+  }
+  78% {
+    opacity: 0.72;
+    filter: brightness(0.95) drop-shadow(0 0 6px rgba(244, 63, 94, 0.65));
+  }
+  100% {
+    opacity: 0.45;
+    filter: brightness(0.65) saturate(0.7);
+  }
+}
+
+.hud-hp-ko-break {
+  animation: hudHpKoBreak 420ms steps(1, end) forwards;
+  will-change: opacity, filter;
+}
+
+/* Post-Match Broadcast Animations (Compositor-Only Transforms/Opacity) */
+@keyframes postmatchVictorySlam {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(1.24) skewX(-6deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(0.97) skewX(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) skewX(0deg);
+  }
+}
+
+.postmatch-victory-slam {
+  animation: postmatchVictorySlam 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes postmatchMetallicSweep {
+  0% {
+    background-position: 140% 50%;
+  }
+  100% {
+    background-position: -40% 50%;
+  }
+}
+
+.postmatch-metallic-sweep {
+  background-image: linear-gradient(
+    112deg,
+    #38BDF8 0%,
+    #7DD3FC 22%,
+    #FFFFFF 38%,
+    #FBBF24 52%,
+    #F59E0B 72%,
+    #38BDF8 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: postmatchMetallicSweep 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes postmatchBracketExpandTL {
+  0% {
+    opacity: 0;
+    transform: translate3d(14px, 10px, 0) scale(0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes postmatchBracketExpandTR {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, 10px, 0) scale(0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes postmatchBracketExpandBL {
+  0% {
+    opacity: 0;
+    transform: translate3d(14px, -10px, 0) scale(0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes postmatchBracketExpandBR {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, -10px, 0) scale(0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.postmatch-bracket-tl {
+  animation: postmatchBracketExpandTL 300ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+  will-change: transform, opacity;
+}
+
+.postmatch-bracket-tr {
+  animation: postmatchBracketExpandTR 300ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+  will-change: transform, opacity;
+}
+
+.postmatch-bracket-bl {
+  animation: postmatchBracketExpandBL 300ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+  will-change: transform, opacity;
+}
+
+.postmatch-bracket-br {
+  animation: postmatchBracketExpandBR 300ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+  will-change: transform, opacity;
+}
+
+@keyframes postmatchDefeatGlitch {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0) skewX(-10deg);
+  }
+  22% {
+    opacity: 0.92;
+    transform: translate3d(9px, 0, 0) skewX(6deg);
+  }
+  42% {
+    opacity: 0.52;
+    transform: translate3d(-6px, 0, 0) skewX(-4deg);
+  }
+  65% {
+    opacity: 0.96;
+    transform: translate3d(3px, 0, 0) skewX(2deg);
+  }
+  84% {
+    opacity: 0.78;
+    transform: translate3d(-1.5px, 0, 0) skewX(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(0deg);
+  }
+}
+
+.postmatch-defeat-glitch {
+  animation: postmatchDefeatGlitch 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes postmatchDefeatScanline {
+  0% {
+    opacity: 0.75;
+    transform: translate3d(0, -100%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 140%, 0);
+  }
+}
+
+.postmatch-defeat-scanline {
+  animation: postmatchDefeatScanline 260ms linear both;
+  will-change: transform, opacity;
+}
+
+@keyframes postmatchStatStagger {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.postmatch-stat-stagger {
+  animation: postmatchStatStagger 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes postmatchCoinPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.postmatch-coin-pop {
+  animation: postmatchCoinPop 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform;
+}
+
+@keyframes postmatchCoinSheen {
+  0% {
+    opacity: 0;
+    transform: translate3d(-130%, 0, 0) skewX(-24deg);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(320%, 0, 0) skewX(-24deg);
+  }
+}
+
+.postmatch-coin-sheen {
+  animation: postmatchCoinSheen 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes postmatchRematchReadyPulse {
+  0%, 100% {
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.68))
+      drop-shadow(0 0 14px rgba(56, 189, 248, 0.38));
+  }
+  50% {
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.78))
+      drop-shadow(0 0 26px rgba(56, 189, 248, 0.78));
+  }
+}
+
+.postmatch-rematch-ready-pulse {
+  animation: postmatchRematchReadyPulse 1.75s ease-in-out infinite;
+  will-change: filter;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .victory-screen-enter,
   .rematch-pulse-btn,
-  .game-canvas-element.ability-ready-pulse {
+  .game-canvas-element.ability-ready-pulse,
+  .countdown-pop-enter,
+  .score-goal-pulse,
+  .hud-hp-ko-break,
+  .postmatch-victory-slam,
+  .postmatch-metallic-sweep,
+  .postmatch-bracket-tl,
+  .postmatch-bracket-tr,
+  .postmatch-bracket-bl,
+  .postmatch-bracket-br,
+  .postmatch-defeat-glitch,
+  .postmatch-defeat-scanline,
+  .postmatch-stat-stagger,
+  .postmatch-coin-pop,
+  .postmatch-coin-sheen,
+  .postmatch-rematch-ready-pulse,
+  .arena-vs-glow,
+  .arena-logo-ball-left,
+  .arena-logo-ball-right,
+  .arena-logo-clash-flash,
+  .arena-logo-clash-ring,
+  .arena-logo-sweep,
+  .arena-logo-vs-aura,
+  .arena-logo-spark-a,
+  .arena-logo-spark-b,
+  .arena-logo-spark-c,
+  .arena-stagger-item,
+  .arena-step-enter,
+  .arena-draft-shuffle-in,
+  .arena-drawer-slide-in,
+  .arena-crimson-lock-flash {
     animation: none !important;
   }
+  .postmatch-metallic-sweep {
+    background-image: none !important;
+    -webkit-background-clip: initial !important;
+    background-clip: initial !important;
+    color: #FBBF24 !important;
+  }
+  .postmatch-defeat-scanline,
+  .postmatch-coin-sheen,
+  .arena-logo-clash-flash,
+  .arena-logo-clash-ring,
+  .arena-logo-sweep,
+  .arena-logo-spark-a,
+  .arena-logo-spark-b,
+  .arena-logo-spark-c {
+    opacity: 0 !important;
+  }
+  .btn-arena-primary::after,
+  .btn-arena-primary-p2::after,
+  .btn-arena-gold::after,
+  .btn-arena-slab::after,
+  .btn-arena-rail::before,
+  .btn-arena-rail,
+  .btn-arena-slab .slab-chevron,
+  .esports-frame,
+  .esports-frame-sm,
+  .arena-logo-slash,
+  .arena-logo-vs-aura-wrap,
+  .arena-logo-vs-shield-outer {
+    transition: none !important;
+  }
+  .btn-arena-primary:hover::after,
+  .btn-arena-primary-p2:hover::after,
+  .btn-arena-gold:hover::after,
+  .btn-arena-slab:hover::after {
+    transform: translateX(-140%) skewX(-22deg) !important;
+  }
+  .btn-arena-rail:hover:not(:disabled),
+  .esports-frame-rail:hover:not(:has(:disabled)),
+  .btn-arena-slab:hover .slab-chevron,
+  .arena-logo-emblem:hover .arena-logo-slash,
+  .arena-logo-emblem:hover .arena-logo-vs-aura-wrap,
+  .arena-logo-emblem:hover .arena-logo-vs-shield-outer {
+    transform: none !important;
+  }
+  .arena-logo-emblem:hover .arena-logo-vs-shield-outer {
+    transform: skewX(-8deg) !important;
+  }
 }
+
+.app-safe-area-root {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.arena-touch-locked {
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  overscroll-behavior: none !important;
+}
+
+
 

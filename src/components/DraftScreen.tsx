@@ -1,19 +1,49 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   Bot,
-  CheckCircle2,
+  Check,
   Coins,
   Dices,
-  Heart,
+  Link2,
   Lock,
-  MapPin,
   Play,
   RotateCcw,
   Search,
-  User,
+  Settings2,
+  X,
 } from 'lucide-react';
+import { ArchetypePreviewCanvas } from './ArchetypePreviewCanvas';
+import { ArenaLayoutSelector } from './ArenaLayoutSelector';
+import { ArenaRouletteOverlay } from './ArenaRouletteOverlay';
+import { ARENAS, type ArenaConfig } from '../engine/arenas';
+import { getArchetypePhysicsProfile } from '../physics/physicsConfig';
+import {
+  getBallAutoStats,
+  getBallPowerBadgeInfo,
+} from '../physics/legacyBallSpecs';
+import {
+  sortBallsWithFavoritesFirst,
+} from '../engine/archetypeProgression';
+import type { RecentMatchHistoryState } from '../engine/matchHistory';
+import {
+  LOCAL_MATCH_FORMAT_SPECS,
+  type LocalMatchFormatId,
+} from '../engine/localMatchFormat';
+import {
+  DEFAULT_LOCAL_MUTATORS,
+  hasAnyActiveLocalMutator,
+  LOCAL_MUTATOR_SPECS,
+  type LocalMutatorId,
+  type LocalMutatorState,
+} from '../engine/localMutators';
+import type { ArenaVisualThemeId } from '../engine/comfortPrefs';
+import { buildShareableSetupUrl } from '../engine/setupLink';
+import {
+  sanitizeLocalPlayerNameInput,
+  type LocalRivalryRecord,
+} from '../engine/tournamentBracket';
 
 export interface DraftBallOption {
   id: string;
@@ -38,6 +68,8 @@ export interface DraftScreenProps {
   unlockedBalls: string[];
   coins: number;
   isOnlineMode: boolean;
+  isBotMode?: boolean;
+  opponentType?: 'bot' | 'online';
   playAgainstBot: boolean;
   onlineRoomId: string;
   onlineRole: 'Player 1' | 'Player 2' | null;
@@ -45,7 +77,6 @@ export interface DraftScreenProps {
   p1Name: string;
   p2Name: string;
   onChangeP1Name: (name: string) => void;
-  onChangeP2Name: (name: string) => void;
   p1Hearts: number;
   p2Hearts: number;
   p1Drafting: string | null;
@@ -63,14 +94,37 @@ export interface DraftScreenProps {
   onSelectPreview: (side: 'p1' | 'p2', ballId: string) => void;
   onLocalLockPlayer: (side: 'p1' | 'p2', ballId: string) => void;
   onResetLocalDraft: () => void;
-  onEnterArena: () => void;
+  onEnterArena: (arenaOverrideId?: string) => void;
   onOnlineLockStarted: (ballId: string) => void;
   emitWsEvent: (type: string, payload?: unknown) => boolean;
   onBack: () => void;
   onOpenLibrary: () => void;
+  onOpenRosterGuide?: () => void;
+  recentMatchHistory?: RecentMatchHistoryState;
+  favoriteBallIds?: string[];
+  onToggleFavorite?: (ballId: string) => void;
+  archetypeWins?: Record<string, number>;
+  selectedArenaLayout?: number | 'auto';
+  onChangeArenaLayout?: (layout: number | 'auto') => void;
+  localMatchFormat?: LocalMatchFormatId;
+  onChangeLocalMatchFormat?: (fmt: LocalMatchFormatId) => void;
+  localDuelMode?: 'solo' | 'cpu_vs_cpu' | 'gauntlet' | 'drills';
+  arenaTheme?: ArenaVisualThemeId;
+  localMutators?: LocalMutatorState;
+  onToggleLocalMutator?: (id: LocalMutatorId) => void;
+  onResetLocalMutators?: () => void;
+  onLaunchMirrorMatch?: (ballId: string) => void;
+  onLaunchMysteryDuel?: (p1Id: string, p2Id: string, layoutIdx: number) => void;
+  onUiClick?: (variant: 'click' | 'confirm' | 'cancel') => void;
+  onRouletteTick?: (progress01: number) => void;
+  onRouletteLock?: () => void;
+  localRivalryRecord?: LocalRivalryRecord | null;
+  onResetLocalRivalry?: () => void;
+  autoRotateArena?: boolean;
+  onToggleAutoRotateArena?: () => void;
 }
 
-type DraftPoolFilter = 'all' | 'pool' | 'unlocked';
+type DraftPoolFilter = 'pool' | 'all' | 'unlocked';
 
 export const DraftScreen: React.FC<DraftScreenProps> = ({
   balls,
@@ -79,16 +133,15 @@ export const DraftScreen: React.FC<DraftScreenProps> = ({
   unlockedBalls,
   coins,
   isOnlineMode,
-  playAgainstBot,
+  isBotMode: _isBotMode = true,
+  opponentType: _opponentType = 'bot',
+  playAgainstBot: _playAgainstBot,
   onlineRoomId,
   onlineRole,
   username,
   p1Name,
   p2Name,
   onChangeP1Name,
-  onChangeP2Name,
-  p1Hearts,
-  p2Hearts,
   p1Drafting,
   p2Drafting,
   p1Locked,
@@ -109,23 +162,68 @@ export const DraftScreen: React.FC<DraftScreenProps> = ({
   emitWsEvent,
   onBack,
   onOpenLibrary,
+  onOpenRosterGuide,
+  favoriteBallIds = [],
+  selectedArenaLayout = 0,
+  onChangeArenaLayout,
+  localMatchFormat = 'bo3',
+  onChangeLocalMatchFormat,
+  localDuelMode = 'solo',
+  arenaTheme = 'neon_grid',
+  localMutators = DEFAULT_LOCAL_MUTATORS,
+  onToggleLocalMutator,
+  onResetLocalMutators,
+  onLaunchMirrorMatch,
+  onLaunchMysteryDuel,
+  onUiClick,
+  onRouletteTick,
+  onRouletteLock,
+  autoRotateArena = false,
+  onToggleAutoRotateArena,
 }) => {
-  const [filterMode, setFilterMode] = useState<DraftPoolFilter>(() =>
-    isOnlineMode ? 'pool' : 'all'
-  );
+  // Default strictly to the 3-Ball Draft Pool across all modes
+  const [filterMode, setFilterMode] = useState<DraftPoolFilter>('pool');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [hoveredBallId, setHoveredBallId] = useState<string | null>(null);
+  const [isMatchOptionsOpen, setIsMatchOptionsOpen] = useState<boolean>(false);
+  const [isSpinningRoulette, setIsSpinningRoulette] = useState<boolean>(false);
+  const [shuffleGeneration, setShuffleGeneration] = useState<number>(0);
+  const [setupCopied, setSetupCopied] = useState<boolean>(false);
+  const setupCopyTimerRef = useRef<number | null>(null);
+  const prevPoolSignatureRef = useRef<string>(draftPoolIds.join('|'));
+
+  useEffect(() => {
+    return () => {
+      if (setupCopyTimerRef.current !== null) {
+        window.clearTimeout(setupCopyTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Trigger crisp shuffle entrance animation whenever the 3-ball draft pool refreshes
+  useEffect(() => {
+    const nextSig = draftPoolIds.join('|');
+    if (nextSig !== prevPoolSignatureRef.current) {
+      prevPoolSignatureRef.current = nextSig;
+      setShuffleGeneration((g) => g + 1);
+    }
+  }, [draftPoolIds]);
+
+  const isCpuVsCpu = !isOnlineMode && localDuelMode === 'cpu_vs_cpu';
+  const isGauntlet = !isOnlineMode && localDuelMode === 'gauntlet';
+  const autoPickP2 = !isOnlineMode && !isCpuVsCpu;
+  const anyMutatorActive = hasAnyActiveLocalMutator(localMutators);
+
   const [inspectedBallId, setInspectedBallId] = useState<string>(
     () =>
-      (isOnlineMode
-        ? p1Drafting && draftPoolIds.includes(p1Drafting)
-          ? p1Drafting
-          : draftPoolIds[0]
-        : p1Drafting || draftPoolIds[0]) ||
+      (p1Drafting && draftPoolIds.includes(p1Drafting)
+        ? p1Drafting
+        : draftPoolIds[0]) ||
       balls[0]?.id ||
       'standard'
   );
 
-  // Enforce strict 3-option pool whenever entering or refreshing Online Mode
+  // Sync inspected ball cleanly whenever draft pool updates or turn switches
   useEffect(() => {
     if (isOnlineMode) {
       setFilterMode('pool');
@@ -138,709 +236,1281 @@ export const DraftScreen: React.FC<DraftScreenProps> = ({
       return;
     }
 
-    if (!p1Locked && p1Drafting) {
-      setInspectedBallId(p1Drafting);
-    } else if (p1Locked && !p2Locked && p2Drafting) {
-      setInspectedBallId(p2Drafting);
+    if (filterMode === 'pool') {
+      if (!p1Locked) {
+        if (p1Drafting && draftPoolIds.includes(p1Drafting)) {
+          setInspectedBallId(p1Drafting);
+        } else if (draftPoolIds[0]) {
+          setInspectedBallId(draftPoolIds[0]);
+        }
+      } else if (!p2Locked) {
+        if (p2Drafting && draftPoolIds.includes(p2Drafting)) {
+          setInspectedBallId(p2Drafting);
+        } else if (draftPoolIds[0]) {
+          setInspectedBallId(draftPoolIds[0]);
+        }
+      }
+    } else {
+      if (!p1Locked && p1Drafting) {
+        setInspectedBallId(p1Drafting);
+      } else if (p1Locked && !p2Locked && p2Drafting) {
+        setInspectedBallId(p2Drafting);
+      }
     }
-  }, [isOnlineMode, draftPoolIds, p1Drafting, p2Drafting, p1Locked, p2Locked]);
+  }, [isOnlineMode, filterMode, draftPoolIds, p1Drafting, p2Drafting, p1Locked, p2Locked]);
 
-  const localSide: 'p1' | 'p2' = isOnlineMode
-    ? onlineRole === 'Player 2'
-      ? 'p2'
-      : 'p1'
-    : p1Locked && !p2Locked
-    ? 'p2'
-    : 'p1';
-
-  const isBallLockedFromPlay = (ballId: string): boolean =>
-    ballId === 'capedbaldy' && !unlockedBalls.includes('capedbaldy');
+  const activeTurnSide: 'p1' | 'p2' = useMemo(() => {
+    if (isOnlineMode) return 'p1';
+    if (!p1Locked) return 'p1';
+    if (!p2Locked && !autoPickP2) return 'p2';
+    return 'p1';
+  }, [isOnlineMode, p1Locked, p2Locked, autoPickP2]);
 
   const filteredBalls = useMemo(() => {
-    if (isOnlineMode) {
-      const poolSet = new Set(draftPoolIds);
-      return balls.filter((b) => poolSet.has(b.id)).slice(0, 3);
-    }
-
-    let list = balls;
-    if (filterMode === 'pool') {
-      const poolSet = new Set(draftPoolIds);
-      list = balls.filter((b) => poolSet.has(b.id));
-    } else if (filterMode === 'unlocked') {
-      const unlockedSet = new Set(unlockedBalls);
-      list = balls.filter((b) => unlockedSet.has(b.id));
-    }
-
     const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (b) =>
-          b.name.toLowerCase().includes(q) ||
-          b.badge.toLowerCase().includes(q) ||
-          b.description.toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [isOnlineMode, balls, filterMode, draftPoolIds, unlockedBalls, searchQuery]);
-
-  const inspectedBall = useMemo(() => {
-    if (isOnlineMode) {
+    const baseFiltered = balls.filter((b) => {
+      if (isOnlineMode || filterMode === 'pool') {
+        return draftPoolIds.includes(b.id);
+      }
+      if (filterMode === 'unlocked' && !unlockedBalls.includes(b.id)) return false;
+      if (!q) return true;
       return (
-        filteredBalls.find((b) => b.id === inspectedBallId) ||
-        filteredBalls[0] ||
-        balls[0]
+        b.name.toLowerCase().includes(q) ||
+        b.badge.toLowerCase().includes(q) ||
+        b.id.toLowerCase().includes(q)
+      );
+    });
+    if (isOnlineMode || filterMode === 'pool') {
+      // Preserve draft pool deal order for clean 3-card layout
+      const orderMap = new Map(draftPoolIds.map((id, idx) => [id, idx]));
+      return [...baseFiltered].sort(
+        (a, b) => (orderMap.get(a.id) ?? 99) - (orderMap.get(b.id) ?? 99)
       );
     }
-    return balls.find((b) => b.id === inspectedBallId) || balls[0];
-  }, [isOnlineMode, filteredBalls, balls, inspectedBallId]);
-  const inspectedMeta = inspectedBall ? visualMeta[inspectedBall.id] : undefined;
-  const inspectedRequiresUnlock = inspectedBall ? isBallLockedFromPlay(inspectedBall.id) : false;
+    return sortBallsWithFavoritesFirst(baseFiltered, favoriteBallIds);
+  }, [
+    balls,
+    isOnlineMode,
+    filterMode,
+    draftPoolIds,
+    unlockedBalls,
+    searchQuery,
+    favoriteBallIds,
+  ]);
 
-  const p1BallObj = balls.find((b) => b.id === p1Drafting) || null;
-  const p2BallObj = balls.find((b) => b.id === p2Drafting) || null;
+  const previewBallId = hoveredBallId || inspectedBallId;
+  const previewBall = useMemo(
+    () => balls.find((b) => b.id === previewBallId) || filteredBalls[0] || balls[0],
+    [balls, filteredBalls, previewBallId]
+  );
+  const previewMeta = visualMeta[previewBall?.id] || {
+    color: '#38bdf8',
+    glowColor: '#0284c7',
+    emoji: '⚔️',
+    speed: '9.2 u/s',
+    mass: '32 kg',
+    libraryDescription: '',
+  };
+  const previewPhys = useMemo(
+    () => getArchetypePhysicsProfile(previewBall?.id || 'standard'),
+    [previewBall]
+  );
+  const previewPower = useMemo(
+    () => getBallPowerBadgeInfo(previewBall?.id || 'standard', previewPhys),
+    [previewBall, previewPhys]
+  );
 
-  const isLocalReadyToEnter = !isOnlineMode && p1Locked && p2Locked;
-  const isArenaConfigEditable = !isOnlineMode || onlineRole !== 'Player 2';
+  const previewStatBars = useMemo(() => {
+    const autoStats = getBallAutoStats(previewPhys);
+    return {
+      massPct: autoStats.mass,
+      speedPct: autoStats.speed,
+      curvePct: autoStats.curve,
+      massLabel: previewMeta.mass || `${autoStats.mass}`,
+      speedLabel: previewMeta.speed || `${autoStats.speed}`,
+      curveLabel: `${previewPhys.magnusMult.toFixed(2)}x`,
+    };
+  }, [previewPhys, previewMeta]);
 
   const handleCardSelect = (ballId: string) => {
-    if (isDraftLockedWaiting) return;
-    if (isOnlineMode && !draftPoolIds.includes(ballId)) return;
+    if (isSpinningRoulette) return;
+    if ((isOnlineMode || filterMode === 'pool') && !draftPoolIds.includes(ballId)) {
+      return;
+    }
     setInspectedBallId(ballId);
-    if (!isOnlineMode && isLocalReadyToEnter) {
-      return;
-    }
-    if (isBallLockedFromPlay(ballId)) {
-      return;
-    }
-    onSelectPreview(localSide, ballId);
-  };
-
-  const handleLockDraft = (overrideBallId?: string) => {
-    if (isDraftLockedWaiting) return;
-    const chosenBallId = overrideBallId || inspectedBall?.id;
-    if (!chosenBallId) return;
-    if (isBallLockedFromPlay(chosenBallId)) return;
-
     if (isOnlineMode) {
-      if (!draftPoolIds.includes(chosenBallId)) return;
-      const playerSide = onlineRole === 'Player 2' ? 'p2' : 'p1';
-      const localDisplayName = (username.trim() || p1Name.trim() || 'Fighter').slice(0, 12);
-      emitWsEvent('lock_draft', {
-        roomId: onlineRoomId,
-        playerSide,
-        ballId: chosenBallId,
-        username: localDisplayName,
-        name: localDisplayName,
-        arena: selectedArenaChoice || 'Default',
-        startingHealth,
-      });
-      onOnlineLockStarted(chosenBallId);
+      if (!p1Locked && !isDraftLockedWaiting) {
+        onSelectPreview('p1', ballId);
+      }
       return;
     }
-
     if (!p1Locked) {
-      onLocalLockPlayer('p1', chosenBallId);
-    } else if (!p2Locked && !playAgainstBot) {
-      onLocalLockPlayer('p2', chosenBallId);
+      onSelectPreview('p1', ballId);
+    } else if (!p2Locked && !autoPickP2) {
+      onSelectPreview('p2', ballId);
     }
   };
 
   const handleRandomPick = () => {
-    if (isOnlineMode || isDraftLockedWaiting) return;
-    const eligible = (filteredBalls.length > 0 ? filteredBalls : balls).filter(
-      (b) => !isBallLockedFromPlay(b.id)
+    const pool = balls.filter(
+      (b) =>
+        b.id !== 'capedbaldy' &&
+        (isOnlineMode || filterMode === 'pool'
+          ? draftPoolIds.includes(b.id)
+          : unlockedBalls.includes(b.id))
     );
-    if (eligible.length === 0) return;
-    const randomBall = eligible[Math.floor(Math.random() * eligible.length)];
-    handleCardSelect(randomBall.id);
+    const candidates = pool.length > 0 ? pool : balls;
+    const randomBall = candidates[Math.floor(Math.random() * candidates.length)];
+    if (randomBall) {
+      handleCardSelect(randomBall.id);
+    }
   };
 
-  const turnHeadline = isOnlineMode
-    ? isDraftLockedWaiting
-      ? 'Fighter Locked · Waiting for Opponent'
-      : 'Draft Your Fighter'
-    : !p1Locked
-    ? 'Player 1 · Choose Your Fighter'
-    : !p2Locked && !playAgainstBot
-    ? 'Player 2 · Choose Your Fighter'
-    : 'Both Fighters Locked · Ready to Launch';
+  const launchLocalRouletteOrEnter = () => {
+    onUiClick?.('confirm');
+    setIsSpinningRoulette(true);
+  };
 
-  const lockButtonLabel = isOnlineMode
-    ? isDraftLockedWaiting
-      ? 'Waiting for Opponent...'
-      : `Lock In ${inspectedBall?.name || 'Fighter'}`
-    : !p1Locked
-    ? `Lock In P1 · ${inspectedBall?.name || 'Fighter'}`
-    : !p2Locked && !playAgainstBot
-    ? `Lock In P2 · ${inspectedBall?.name || 'Fighter'}`
-    : 'Enter Arena';
+  const handleConfirmCurrentAction = () => {
+    if (isSpinningRoulette) return;
+    const candidateId =
+      activeTurnSide === 'p1'
+        ? p1Drafting || inspectedBallId || filteredBalls[0]?.id
+        : p2Drafting || inspectedBallId || filteredBalls[0]?.id;
+
+    if (!candidateId) return;
+
+    if (isOnlineMode) {
+      if (p1Locked || isDraftLockedWaiting) return;
+      const safeOnlinePick = draftPoolIds.includes(candidateId)
+        ? candidateId
+        : draftPoolIds[0];
+      if (!safeOnlinePick) return;
+
+      onOnlineLockStarted(safeOnlinePick);
+      const chosenArena = selectedArenaChoice || 'cyber_grid';
+      emitWsEvent('select_fighter', {
+        room: onlineRoomId,
+        role: onlineRole,
+        username,
+        ballType: safeOnlinePick,
+        arena: chosenArena,
+        startingHealth,
+      });
+      emitWsEvent('draft_lock', {
+        room: onlineRoomId,
+        role: onlineRole,
+        ballType: safeOnlinePick,
+        arena: chosenArena,
+        startingHealth,
+      });
+      return;
+    }
+
+    if (!p1Locked) {
+      onLocalLockPlayer('p1', candidateId);
+      if (autoPickP2) {
+        launchLocalRouletteOrEnter();
+      }
+      return;
+    }
+
+    if (!p2Locked && !autoPickP2) {
+      onLocalLockPlayer('p2', candidateId);
+      launchLocalRouletteOrEnter();
+      return;
+    }
+
+    if (p1Locked && p2Locked) {
+      launchLocalRouletteOrEnter();
+    }
+  };
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isSpinningRoulette) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isMatchOptionsOpen) {
+          onUiClick?.('cancel');
+          setIsMatchOptionsOpen(false);
+          return;
+        }
+        if (!isOnlineMode && (p1Locked || p2Locked)) {
+          onUiClick?.('cancel');
+          onResetLocalDraft();
+          return;
+        }
+        onUiClick?.('cancel');
+        onBack();
+        return;
+      }
+
+      if (filteredBalls.length === 0) return;
+      const currentIdx = filteredBalls.findIndex((b) => b.id === inspectedBallId);
+
+      if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const pickIdx = Number(e.key) - 1;
+        const targetBall = filteredBalls[pickIdx];
+        if (targetBall) {
+          e.preventDefault();
+          handleCardSelect(targetBall.id);
+        }
+      } else if (e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        const nextIdx =
+          currentIdx < 0 ? 0 : (currentIdx + 1) % filteredBalls.length;
+        const nextBall = filteredBalls[nextIdx];
+        if (nextBall) handleCardSelect(nextBall.id);
+      } else if (e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        const prevIdx =
+          currentIdx < 0
+            ? 0
+            : (currentIdx - 1 + filteredBalls.length) % filteredBalls.length;
+        const prevBall = filteredBalls[prevIdx];
+        if (prevBall) handleCardSelect(prevBall.id);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleConfirmCurrentAction();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const isPreviewLockedOwned =
+    isOnlineMode || filterMode === 'pool' || unlockedBalls.includes(previewBall?.id || '');
+  const isDraftLockDisabled = isOnlineMode && (p1Locked || isDraftLockedWaiting);
+  const canReroll = coins >= 25 && !isDraftLockDisabled && !isSpinningRoulette;
+
+  const modeTitle = isOnlineMode
+    ? 'Online Draft'
+    : isCpuVsCpu
+    ? 'CPU vs CPU'
+    : isGauntlet
+    ? 'Gauntlet'
+    : 'Local Play';
+
+  const handleRouletteComplete = (winningArena: ArenaConfig) => {
+    onChangeArena(winningArena.id);
+    setIsSpinningRoulette(false);
+    onEnterArena(winningArena.id);
+  };
+
+  const handleRouletteCancel = () => {
+    onUiClick?.('cancel');
+    setIsSpinningRoulette(false);
+    if (!isOnlineMode) {
+      onResetLocalDraft();
+    }
+  };
+
+  if (isSpinningRoulette) {
+    return (
+      <ArenaRouletteOverlay
+        onTickSound={onRouletteTick}
+        onLockSound={onRouletteLock}
+        onCancel={handleRouletteCancel}
+        onComplete={handleRouletteComplete}
+      />
+    );
+  }
 
   return (
-    <section
-      id="draft-screen"
-      aria-label="Fighter Draft Screen"
-      className="fighting-backdrop w-full min-h-[calc(100vh-56px)] flex flex-col items-center justify-center p-3 sm:p-5 z-30"
-    >
-      <div className="fighting-glass-panel relative w-full max-w-6xl rounded-2xl p-4 sm:p-6 flex flex-col gap-4 border border-white/10 overflow-hidden">
-        {/* Waiting Overlay for Online Match once lock_draft has been sent */}
-        {isDraftLockedWaiting && (
-          <div className="absolute inset-0 z-40 bg-slate-950/88 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 gap-4">
-            <div className="w-14 h-14 rounded-full border-4 border-emerald-400/25 border-t-emerald-400 animate-spin" />
-            <div className="space-y-1.5 max-w-md">
-              <h3 className="fighting-header text-2xl sm:text-3xl text-emerald-300 tracking-wide">
-                Waiting for Opponent...
-              </h3>
-              <p className="text-sm text-slate-200">
-                Locked Fighter:{' '}
-                <span className="font-bold text-white">
-                  {p1BallObj?.name || inspectedBall?.name || 'Fighter'}
-                </span>
-              </p>
-              <p className="text-xs text-slate-400">
-                The arena canvas opens automatically as soon as both players send their lock-in.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Top Bar: Back · Series Hearts Matchup · Library */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-3">
+    <div className="w-full max-w-5xl mx-auto min-h-[100dvh] px-4 sm:px-8 py-5 sm:py-8 flex flex-col justify-between gap-6 select-none app-safe-area-root">
+      {/* Top Bar: Back + Mode Title (left) & Currency Balance + Match Options (right) */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="esports-frame-sm esports-frame-slab shrink-0">
             <button
               type="button"
-              disabled={isDraftLockedWaiting}
               onClick={onBack}
-              className="px-3.5 py-2 rounded-xl font-bold text-xs bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-white/15 hover:border-sky-400 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-sky-400"
+              className="btn-arena-utility esports-btn-sm min-h-[44px] px-5 py-2 text-xs text-[#F8FAFC] flex items-center gap-1.5 cursor-pointer whitespace-nowrap leading-none"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-4 h-4 text-[#38BDF8] shrink-0" />
               <span>Back</span>
             </button>
-
-            <div className="text-xs text-slate-300 font-medium">
-              {isOnlineMode ? (
-                <span>
-                  Online Match
-                  {onlineRoomId ? ` · Room ${onlineRoomId}` : ''}
-                  {onlineRole ? ` · ${onlineRole}` : ''}
-                </span>
-              ) : playAgainstBot ? (
-                <span>Bot Duel · Draft Phase</span>
-              ) : (
-                <span>Local 2P · Draft Phase</span>
-              )}
-            </div>
           </div>
-
-          {/* 3-Heart Series Scoreboard */}
-          <div className="flex items-center gap-3 sm:gap-5 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sky-400 truncate max-w-[90px]">
-                {p1Name || 'Player 1'}
-              </span>
-              <div className="flex items-center gap-1 tabular-nums" aria-label={`Player 1 Hearts: ${p1Hearts} of 3`}>
-                {[0, 1, 2].map((idx) => (
-                  <Heart
-                    key={idx}
-                    className={`w-3.5 h-3.5 ${
-                      idx < p1Hearts ? 'text-red-500 fill-red-500' : 'text-slate-600 fill-transparent'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <span className="text-slate-500 font-semibold">vs</span>
-
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1 tabular-nums" aria-label={`Player 2 Hearts: ${p2Hearts} of 3`}>
-                {[0, 1, 2].map((idx) => (
-                  <Heart
-                    key={idx}
-                    className={`w-3.5 h-3.5 ${
-                      idx < p2Hearts ? 'text-red-500 fill-red-500' : 'text-slate-600 fill-transparent'
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className="font-bold text-orange-400 truncate max-w-[90px]">
-                {p2Name || (playAgainstBot ? 'Bot Alpha' : 'Player 2')}
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={isDraftLockedWaiting}
-            onClick={onOpenLibrary}
-            className="px-3.5 py-2 rounded-xl font-bold text-xs bg-slate-900/90 hover:bg-slate-800 text-sky-300 border border-sky-500/40 hover:border-sky-400 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-sky-400"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Fighter Library</span>
-          </button>
-        </header>
-
-        {/* Title & Compact Match Settings Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2 border-b border-white/10">
-          <div>
-            <h2 className="fighting-header text-2xl sm:text-3xl text-white tracking-wide">
-              {turnHeadline}
+          <div className="min-w-0">
+            <h2 className="fighting-header font-esports text-2xl sm:text-3xl text-[#F8FAFC] truncate">
+              {modeTitle}
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {isOnlineMode
-                ? 'Choose from your 3 random draft options below, or spend 25 Coins to refresh them.'
-                : 'Select a fighter from the grid below, review their physics and ability, then lock in for the round.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="px-3 py-2 rounded-xl bg-slate-950/75 border border-sky-500/35 flex items-center gap-2">
-              <User className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <input
-                id="p1-name-input"
-                type="text"
-                maxLength={18}
-                disabled={isDraftLockedWaiting}
-                value={p1Name}
-                onChange={(e) => onChangeP1Name(e.target.value)}
-                placeholder={isOnlineMode ? 'Your Name' : 'Player 1'}
-                className="w-28 sm:w-32 bg-transparent text-xs font-semibold text-white focus:outline-none placeholder:text-slate-500"
-              />
-            </div>
-
-            {!isOnlineMode && (
-              <div className="px-3 py-2 rounded-xl bg-slate-950/75 border border-orange-500/35 flex items-center gap-2">
-                {playAgainstBot ? (
-                  <Bot className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                ) : (
-                  <User className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                )}
-                <input
-                  id="p2-name-input"
-                  type="text"
-                  maxLength={18}
-                  value={p2Name}
-                  onChange={(e) => onChangeP2Name(e.target.value)}
-                  placeholder={playAgainstBot ? 'Bot Alpha' : 'Player 2'}
-                  className="w-28 sm:w-32 bg-transparent text-xs font-semibold text-white focus:outline-none placeholder:text-slate-500"
-                />
-              </div>
+            {!isOnlineMode && isCpuVsCpu && (
+              <p className="text-[11px] text-[#94A3B8] truncate">
+                {!p1Locked
+                  ? `Picking for ${p1Name || 'CPU 1'} (CPU 1)`
+                  : !p2Locked
+                  ? `Picking for ${p2Name || 'CPU 2'} (CPU 2)`
+                  : 'Both Balls Ready'}
+              </p>
             )}
-
-            <div className="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-white/10 flex items-center gap-2">
-              <MapPin className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <label htmlFor="arena-select" className="sr-only">
-                Arena Stage
-              </label>
-              <select
-                id="arena-select"
-                disabled={isDraftLockedWaiting || !isArenaConfigEditable}
-                value={selectedArenaChoice}
-                onChange={(e) => onChangeArena(e.target.value)}
-                className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer disabled:opacity-60"
-              >
-                <option value="Default" className="bg-slate-900 text-white">Default Arena</option>
-                <option value="Road" className="bg-slate-900 text-white">Road Arena</option>
-                <option value="Ice" className="bg-slate-900 text-white">Ice Arena</option>
-              </select>
-            </div>
-
-            <div className="px-3 py-1.5 rounded-xl bg-slate-950/75 border border-white/10 flex items-center gap-2.5">
-              <label htmlFor="starting-health-slider" className="text-[11px] font-semibold text-slate-300 whitespace-nowrap">
-                HP
-              </label>
-              <input
-                id="starting-health-slider"
-                type="range"
-                min="50"
-                max="200"
-                step="10"
-                disabled={isDraftLockedWaiting || !isArenaConfigEditable}
-                value={startingHealth}
-                onChange={(e) => onChangeStartingHealth(Number(e.target.value))}
-                className="w-20 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400 disabled:opacity-60"
-              />
-              <span className="font-mono tabular-nums text-xs font-bold text-sky-300 w-12 text-right">
-                {startingHealth}
-              </span>
-            </div>
           </div>
         </div>
 
-        {/* Main 2-Column Workspace: Draftable Balls Grid (Left) + Fighter Inspector & Lock Action (Right) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Left Column: Filter Controls & Draftable Balls Grid */}
-          <div className="lg:col-span-8 flex flex-col gap-3">
-            {isOnlineMode ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-950/80 border border-sky-500/30 text-xs">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-bold text-white uppercase tracking-wider">
-                    Online 3-Option Draft
-                  </span>
-                  <span className="text-slate-300">
-                    Balance:{' '}
-                    <strong className="font-mono tabular-nums text-amber-300">
-                      {coins.toLocaleString()} Coins
-                    </strong>
-                    {rerollErrorFlash && (
-                      <span className="ml-2 font-bold text-rose-400">
-                        Not enough coins (25 required)
-                      </span>
-                    )}
-                  </span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {/* Currency Balance Badge */}
+          <div
+            aria-label={`Balance: ${coins} coins`}
+            className="esports-cut-sm esports-surface min-h-[44px] px-4 py-1.5 flex items-center gap-1.5 shrink-0 shadow-[inset_0_1px_0_rgba(251,191,36,0.3),inset_0_0_0_1px_rgba(251,191,36,0.35)]"
+          >
+            <Coins className="w-3.5 h-3.5 text-[#FBBF24] drop-shadow-[0_0_8px_rgba(251,191,36,0.65)] shrink-0" />
+            <span className="font-mono text-xs font-bold text-[#FBBF24] tabular-nums">
+              {coins.toLocaleString()}
+            </span>
+          </div>
+
+          {!isOnlineMode && (
+            <div className={`esports-frame-sm ${anyMutatorActive ? 'esports-frame-gold' : 'esports-frame-slab'} shrink-0`}>
+              <button
+                type="button"
+                id="draft-match-options-btn"
+                onClick={() => {
+                  onUiClick?.('click');
+                  setIsMatchOptionsOpen(true);
+                }}
+                className="btn-arena-utility esports-btn-sm min-h-[44px] px-5 py-2 text-xs text-[#F8FAFC] flex items-center gap-1.5 cursor-pointer whitespace-nowrap leading-none"
+              >
+                <Settings2 className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                <span className="hidden sm:inline">Options</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* VS Preview Header (Single-Player vs. Autonomous Bot AI) */}
+      {autoPickP2 && (
+        <div className="esports-shadow-wrap w-full">
+          <div className="esports-cut-sm esports-surface px-4 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+            {/* Left: Player 1 Preview */}
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              {previewBall && (
+                <div className="relative shrink-0">
+                  <ArchetypePreviewCanvas
+                    archetypeId={previewBall.id}
+                    primaryColor={previewMeta.color}
+                    glowColor={previewMeta.glowColor}
+                    emoji={previewMeta.emoji}
+                    size={42}
+                    isSelected={true}
+                    animate={false}
+                  />
                 </div>
-                <button
-                  id="reroll-draft-btn"
-                  type="button"
-                  disabled={isDraftLockedWaiting}
-                  onClick={onRerollDraft}
-                  className={`px-3.5 py-2 rounded-lg font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 border ${
-                    rerollErrorFlash
-                      ? 'bg-rose-600 border-rose-300 text-white'
-                      : coins < 25
-                      ? 'bg-slate-900 border-slate-700 text-slate-400 hover:border-rose-400/60'
-                      : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-300'
-                  } disabled:opacity-50`}
-                >
-                  <Coins className="w-3.5 h-3.5" />
-                  <span>Refresh Options (25 Coins)</span>
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  {/* Interactive Pool Filter Buttons (Local & vs Bot only) */}
-                  <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950/80 border border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setFilterMode('all')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        filterMode === 'all'
-                          ? 'bg-sky-500 text-slate-950'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      All Fighters ({balls.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFilterMode('pool')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        filterMode === 'pool'
-                          ? 'bg-sky-500 text-slate-950'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      3-Pick Draft ({draftPoolIds.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFilterMode('unlocked')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        filterMode === 'unlocked'
-                          ? 'bg-sky-500 text-slate-950'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      Unlocked ({unlockedBalls.length})
-                    </button>
-                  </div>
-
-                  {/* Search & Utility Controls */}
-                  <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
-                    <div className="relative flex-1 sm:w-52">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search fighters..."
-                        className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 focus:border-sky-400 text-xs text-white placeholder:text-slate-500 focus:outline-none"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isDraftLockedWaiting || isLocalReadyToEnter}
-                      onClick={handleRandomPick}
-                      title="Pick a random fighter from the current view"
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/15 hover:border-sky-400 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
-                    >
-                      <Dices className="w-3.5 h-3.5 text-sky-400" />
-                      <span>Random</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Re-roll Bar when viewing the 3-Pick Pool */}
-                {filterMode === 'pool' && (
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs">
-                    <span className="text-slate-300">
-                      3-Pick Pool · Balance: <strong className="font-mono tabular-nums text-amber-300">{coins.toLocaleString()} Coins</strong>
-                    </span>
-                    <button
-                      id="reroll-draft-btn"
-                      type="button"
-                      disabled={isDraftLockedWaiting}
-                      onClick={onRerollDraft}
-                      className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 border ${
-                        rerollErrorFlash
-                          ? 'bg-rose-600 border-rose-300 text-white'
-                          : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-300'
-                      } disabled:opacity-50`}
-                    >
-                      <Coins className="w-3.5 h-3.5" />
-                      <span>Refresh Options (25 Coins)</span>
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-
-            {/* Draftable Balls Grid */}
-            <div
-              role="grid"
-              aria-label="Draftable Balls Grid"
-              className={`grid gap-2.5 ${
-                isOnlineMode
-                  ? 'grid-cols-1 sm:grid-cols-3 py-2'
-                  : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 max-h-[410px] overflow-y-auto pr-1'
-              }`}
-            >
-              {filteredBalls.length === 0 ? (
-                <div className="col-span-full py-12 text-center text-xs text-slate-400 border border-white/10 rounded-xl bg-slate-950/50">
-                  No fighters match your current filter.
-                </div>
-              ) : (
-                filteredBalls.map((ball) => {
-                  const meta = visualMeta[ball.id];
-                  const isInspected = inspectedBall?.id === ball.id;
-                  const isP1Picked = p1Drafting === ball.id;
-                  const isP2Picked = !isOnlineMode && p2Drafting === ball.id;
-                  const isUnlocked = unlockedBalls.includes(ball.id);
-                  const isSaitamaLocked = isBallLockedFromPlay(ball.id);
-
-                  let cardBorderClass =
-                    'border-white/10 bg-slate-950/65 hover:border-sky-400/60 hover:bg-slate-900/90';
-                  if (isSaitamaLocked) {
-                    cardBorderClass = isInspected
-                      ? 'border-amber-400/80 bg-slate-900/95'
-                      : 'border-amber-500/25 bg-slate-950/70 opacity-85 hover:border-amber-400/60';
-                  } else if (isP1Picked && isP2Picked) {
-                    cardBorderClass = 'border-purple-400 bg-purple-950/45 ring-1 ring-purple-400/60';
-                  } else if (isP1Picked) {
-                    cardBorderClass = 'border-sky-400 bg-sky-950/45 ring-1 ring-sky-400/60';
-                  } else if (isP2Picked) {
-                    cardBorderClass = 'border-orange-400 bg-orange-950/45 ring-1 ring-orange-400/60';
-                  } else if (isInspected) {
-                    cardBorderClass = 'border-sky-300/80 bg-slate-900/95';
-                  }
-
-                  return (
-                    <button
-                      key={ball.id}
-                      type="button"
-                      disabled={isDraftLockedWaiting}
-                      onClick={() => handleCardSelect(ball.id)}
-                      onDoubleClick={() => handleLockDraft(ball.id)}
-                      className={`group relative rounded-xl ${
-                        isOnlineMode ? 'p-5' : 'p-3'
-                      } border text-left flex flex-col items-center gap-2 transition-all duration-150 cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-sky-400 ${cardBorderClass} disabled:opacity-60 disabled:cursor-not-allowed`}
-                    >
-                      {/* Clean unboxed selection marker */}
-                      {(isP1Picked || isP2Picked) && !isSaitamaLocked && (
-                        <span className="absolute top-2 right-2 text-[10px] font-bold tracking-tight text-slate-200">
-                          {isOnlineMode
-                            ? p1Locked
-                              ? 'Locked'
-                              : 'Selected'
-                            : isP1Picked && isP2Picked
-                            ? 'P1 · P2'
-                            : isP1Picked
-                            ? p1Locked
-                              ? 'P1 Locked'
-                              : 'P1'
-                            : p2Locked
-                            ? 'P2 Locked'
-                            : 'P2'}
-                        </span>
-                      )}
-
-                      <div
-                        className={`${
-                          isOnlineMode ? 'w-16 h-16 text-3xl' : 'w-12 h-12 text-2xl'
-                        } rounded-full flex items-center justify-center border border-white/25 shrink-0 transition-transform duration-150 group-hover:scale-105`}
-                        style={{
-                          backgroundColor: meta?.color || '#38bdf8',
-                          boxShadow: `0 0 16px ${meta?.color || '#38bdf8'}44`,
-                        }}
-                      >
-                        <span className="leading-none select-none">{meta?.emoji || '⚔️'}</span>
-                      </div>
-
-                      <div className="w-full text-center min-w-0">
-                        <span className="block text-sm font-bold text-white truncate">
-                          {ball.name}
-                        </span>
-                        <span className="block text-[11px] text-slate-400 truncate mt-0.5">
-                          {ball.badge.split('•').pop()?.trim() || ball.badge}
-                        </span>
-                        {isSaitamaLocked ? (
-                          <span className="block text-[10px] text-amber-300 font-bold mt-0.5 tabular-nums">
-                            Locked · 9,999 Coins
-                          </span>
-                        ) : isUnlocked ? (
-                          <span className="block text-[10px] text-emerald-400 font-medium mt-0.5">
-                            Unlocked
-                          </span>
-                        ) : null}
-                      </div>
-                    </button>
-                  );
-                })
               )}
+              <div className="min-w-0">
+                <span className="text-[10px] font-esports font-bold uppercase tracking-widest text-[#38BDF8] block truncate">
+                  {p1Name || 'Player 1'}
+                </span>
+                <span className="fighting-header font-esports text-base sm:text-lg text-[#F8FAFC] block truncate">
+                  {previewBall?.name || 'Select Fighter'}
+                </span>
+              </div>
+            </div>
+
+            {/* Center VS Divider */}
+            <div className="hidden sm:flex items-center justify-center shrink-0 px-2">
+              <span className="font-esports text-sm font-black italic tracking-widest text-slate-400">
+                VS
+              </span>
+            </div>
+
+            {/* Right: Locked Crimson AI Challenger Badge */}
+            <div className="flex items-center sm:justify-end gap-2.5 flex-1 min-w-0">
+              <div
+                aria-label="AI Challenger — Random Opponent"
+                className="esports-cut-sm w-full sm:w-auto px-3.5 py-2 bg-[#230B14]/90 border border-[#F43F5E]/55 shadow-[inset_0_1px_0_rgba(251,113,133,0.32),0_0_16px_rgba(244,63,94,0.2)] flex items-center justify-center sm:justify-end gap-2"
+              >
+                <Lock className="w-3.5 h-3.5 text-[#FB7185] shrink-0" />
+                <Bot className="w-4 h-4 text-[#F43F5E] shrink-0" />
+                <span className="font-esports text-[11px] font-bold uppercase tracking-wider text-[#FFE4E6] truncate">
+                  AI CHALLENGER · RANDOM OPPONENT
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Center Stage: 3-Ball Pro Fighter Cards Side-by-Side */}
+      {isOnlineMode || filterMode === 'pool' ? (
+        <>
+          <div className="my-auto py-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+              {filteredBalls.slice(0, 3).map((ball, cardIdx) => {
+                const meta = visualMeta[ball.id] || {
+                  color: '#38bdf8',
+                  glowColor: '#0284c7',
+                  emoji: '⚔️',
+                  speed: '9.2 u/s',
+                  mass: '32 kg',
+                  libraryDescription: '',
+                };
+                const phys = getArchetypePhysicsProfile(ball.id);
+                const autoStats = getBallAutoStats(phys);
+                const powerInfo = getBallPowerBadgeInfo(ball.id, phys);
+                const powerOneLiner =
+                  ball.id === 'capedbaldy'
+                    ? 'Deals 14 DMG. Below 20 HP: Angry Stance 9999 DMG.'
+                    : powerInfo.powerOneLiner;
+
+                const isFocused = inspectedBallId === ball.id;
+                const isP1Selected = p1Drafting === ball.id;
+                const isP2Selected = isCpuVsCpu && p2Drafting === ball.id;
+                const isLit =
+                  activeTurnSide === 'p2'
+                    ? isP2Selected || isFocused
+                    : isP1Selected || isFocused;
+                const rimColor =
+                  activeTurnSide === 'p2' && isLit ? '#F97316' : meta.color;
+
+                return (
+                  <div
+                    key={`${ball.id}_${shuffleGeneration}`}
+                    style={{
+                      animationDelay: `${cardIdx * 55}ms`,
+                      filter: isLit
+                        ? `drop-shadow(0 16px 28px rgba(0, 0, 0, 0.84)) drop-shadow(0 0 22px ${rimColor}58)`
+                        : undefined,
+                    }}
+                    className={`arena-draft-shuffle-in esports-shadow-wrap transition-transform duration-150 ${
+                      isLit ? '-translate-y-2' : 'hover:-translate-y-2'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleCardSelect(ball.id)}
+                      onMouseEnter={() => setHoveredBallId(ball.id)}
+                      onMouseLeave={() => setHoveredBallId(null)}
+                      style={{
+                        boxShadow: isLit
+                          ? `inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1.5px ${rimColor}`
+                          : undefined,
+                      }}
+                      className={`esports-cut esports-surface w-full h-full p-4 sm:p-5 text-left flex flex-col gap-3.5 transition-colors duration-150 cursor-pointer active:scale-[0.985] ${
+                        isLit ? '!bg-[#1D283D]' : 'hover:!bg-[#161E2E]'
+                      }`}
+                    >
+                      {/* Ball Preview + Name */}
+                      <div className="flex sm:flex-col items-center sm:text-center gap-3.5 sm:gap-3">
+                        <div className="relative flex items-center justify-center shrink-0">
+                          <div
+                            aria-hidden="true"
+                            className="absolute -inset-3 rounded-full pointer-events-none transition-opacity duration-150"
+                            style={{
+                              opacity: isLit ? 1 : 0.45,
+                              background: `radial-gradient(circle, ${rimColor}52 0%, ${rimColor}18 52%, transparent 74%)`,
+                            }}
+                          />
+                          <ArchetypePreviewCanvas
+                            archetypeId={ball.id}
+                            primaryColor={meta.color}
+                            glowColor={meta.glowColor}
+                            emoji={meta.emoji}
+                            size={76}
+                            isSelected={isLit}
+                            animate={isLit}
+                          />
+                        </div>
+
+                        <div className="min-w-0 flex-1 sm:w-full">
+                          <div className="flex items-center sm:justify-center gap-1.5">
+                            <span className="fighting-header font-esports text-xl text-[#F8FAFC] truncate">
+                              {ball.name}
+                            </span>
+                            {isP1Selected && !isOnlineMode && p1Locked && (
+                              <span className="font-esports text-[10px] font-bold text-[#38BDF8] shrink-0">
+                                P1
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-medium text-[#94A3B8] truncate block">
+                            {phys.shortTag}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* 3 Segmented Tech Stat Bars */}
+                      <div className="w-full space-y-2 pt-2.5 border-t border-white/12">
+                        {(
+                          [
+                            ['Mass', autoStats.mass, meta.mass || `${autoStats.mass}`, '#F97316'],
+                            ['Speed', autoStats.speed, meta.speed || `${autoStats.speed}`, '#38BDF8'],
+                            ['Curve', autoStats.curve, `${phys.magnusMult.toFixed(1)}x`, '#C084FC'],
+                          ] as const
+                        ).map(([label, pct, valLabel, barColor]) => {
+                          const activeSegments = Math.max(1, Math.min(10, Math.round(pct / 10)));
+                          return (
+                            <div key={label} className="flex items-center gap-2 text-[11px]">
+                              <span className="w-10 text-[#94A3B8] font-medium shrink-0">
+                                {label}
+                              </span>
+                              <div className="flex-1 grid grid-cols-10 gap-[3px]">
+                                {Array.from({ length: 10 }, (_, segIdx) => {
+                                  const lit = segIdx < activeSegments;
+                                  return (
+                                    <span
+                                      key={segIdx}
+                                      className="h-1.5 transition-colors duration-150"
+                                      style={{
+                                        backgroundColor: lit ? barColor : 'rgba(7, 9, 14, 0.85)',
+                                        boxShadow: lit ? `0 0 6px ${barColor}55` : undefined,
+                                      }}
+                                    />
+                                  );
+                                })}
+                              </div>
+                              <span className="w-11 text-right font-mono font-bold text-[#F8FAFC] tabular-nums truncate shrink-0">
+                                {valLabel}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* 1-Line Power Description */}
+                      <p className="text-xs text-[#94A3B8] leading-snug line-clamp-2 min-h-[34px]">
+                        {powerOneLiner}
+                      </p>
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          {/* Right Column: Highlighted Fighter Details + Lock-In Control */}
-          <aside className="lg:col-span-4 rounded-xl bg-slate-950/75 border border-white/10 p-5 flex flex-col justify-between gap-4">
-            {inspectedBall && inspectedMeta ? (
-              <div className="flex flex-col gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div
-                    className="w-16 h-16 rounded-full flex items-center justify-center text-3xl border-2 border-white/30 shrink-0"
-                    style={{
-                      backgroundColor: inspectedMeta.color,
-                      boxShadow: `0 0 24px ${inspectedMeta.color}55`,
-                    }}
-                  >
-                    <span className="leading-none select-none">{inspectedMeta.emoji}</span>
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="fighting-header text-2xl text-white truncate">
-                      {inspectedBall.name}
-                    </h3>
-                    <p className="text-xs text-sky-300 font-medium truncate">
-                      {inspectedBall.badge}
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      {unlockedBalls.includes(inspectedBall.id) ? 'Unlocked in Collection' : 'Available in Draft'}
-                    </p>
-                  </div>
-                </div>
+          {/* Bottom Bar: Centered Molten Gold Reroll (Cost: 25) + Electric LOCK IN */}
+          <div className="w-full max-w-lg mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pb-1">
+            <div
+              className={`esports-frame-sm ${
+                rerollErrorFlash
+                  ? 'esports-frame-crimson animate-bounce'
+                  : canReroll
+                  ? 'esports-frame-gold'
+                  : 'esports-frame-muted'
+              }`}
+            >
+              <button
+                type="button"
+                id="reroll-btn"
+                disabled={!canReroll}
+                onClick={onRerollDraft}
+                title={!canReroll && coins < 25 ? 'Need 25 Coins to Reroll' : 'Reroll 3-Ball Draft (25 Coins)'}
+                className={`esports-btn-sm w-full min-h-[52px] px-6 text-xs flex items-center justify-center gap-2 whitespace-nowrap leading-none ${
+                  rerollErrorFlash
+                    ? 'btn-arena-danger cursor-pointer'
+                    : canReroll
+                    ? 'btn-arena-gold cursor-pointer'
+                    : 'btn-arena-utility cursor-not-allowed'
+                }`}
+              >
+                <RotateCcw className={`w-4 h-4 relative z-10 shrink-0 ${canReroll && !rerollErrorFlash ? 'text-[#07090E]' : ''}`} />
+                <span className="relative z-10 font-extrabold">
+                  {coins < 25 ? 'REROLL · NEED 25 COINS' : 'REROLL (25 COINS)'}
+                </span>
+              </button>
+            </div>
 
-                {/* Unboxed Stats Row */}
-                <div className="grid grid-cols-2 gap-3 py-2.5 border-y border-white/10 text-xs">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Speed</span>
-                    <span className="font-mono tabular-nums font-bold text-sky-300">
-                      {inspectedMeta.speed}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Mass</span>
-                    <span className="font-mono tabular-nums font-bold text-amber-300">
-                      {inspectedMeta.mass}
-                    </span>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {inspectedBall.description}
-                </p>
-              </div>
-            ) : null}
-
-            {/* Current Round Lock-In Summary & Primary Action */}
-            <div className="flex flex-col gap-3 pt-3 border-t border-white/10">
-              <div className="space-y-1.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-400">
-                    {isOnlineMode ? `Your Pick (${onlineRole || 'Player 1'})` : 'Player 1'}
-                  </span>
-                  <span className="font-bold text-sky-300 truncate">
-                    {p1BallObj ? `${p1BallObj.name}${p1Locked ? ' · Locked' : ''}` : 'Selecting...'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-400">
-                    {isOnlineMode ? 'Opponent' : playAgainstBot ? 'Bot Opponent' : 'Player 2'}
-                  </span>
-                  <span className="font-bold text-orange-300 truncate">
-                    {isOnlineMode
-                      ? opponentDraftLocked
-                        ? 'Locked In'
-                        : 'Drafting...'
-                      : p2BallObj
-                      ? `${p2BallObj.name}${p2Locked ? ' · Locked' : ''}`
-                      : playAgainstBot
-                      ? 'Auto-draft on P1 Lock'
-                      : 'Waiting for P1'}
-                  </span>
-                </div>
-              </div>
-
-              {isLocalReadyToEnter ? (
-                <div className="flex flex-col gap-2">
-                  <button
-                    id="confirm-btn"
-                    type="button"
-                    onClick={onEnterArena}
-                    className="w-full py-3.5 px-5 rounded-xl font-black text-sm uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Play className="w-4 h-4 fill-slate-950" />
-                    <span>Enter Arena</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onResetLocalDraft}
-                    className="w-full py-2 px-4 rounded-xl font-semibold text-xs bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10 transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Change Picks</span>
-                  </button>
-                </div>
-              ) : inspectedRequiresUnlock ? (
+            {isCpuVsCpu && p1Locked && !p2Locked && (
+              <div className="esports-frame-sm esports-frame-slab">
                 <button
                   type="button"
-                  onClick={onOpenLibrary}
-                  className="w-full py-3.5 px-5 rounded-xl font-black text-sm uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                  onClick={onResetLocalDraft}
+                  className="btn-arena-utility esports-btn-sm w-full min-h-[52px] px-5 text-xs text-[#F8FAFC] cursor-pointer whitespace-nowrap leading-none"
                 >
-                  <Lock className="w-4 h-4" />
-                  <span>Unlock in Library (9,999 Coins)</span>
+                  Reset CPU 1
                 </button>
-              ) : (
+              </div>
+            )}
+
+            {isOnlineMode ? (
+              <div
+                className={`esports-frame-sm flex-1 ${
+                  p1Locked || isDraftLockedWaiting ? 'esports-frame-emerald' : 'esports-frame-primary'
+                }`}
+              >
                 <button
                   id="confirm-btn"
                   type="button"
-                  disabled={isDraftLockedWaiting || !inspectedBall}
-                  onClick={() => handleLockDraft()}
-                  className="w-full py-3.5 px-5 rounded-xl font-black text-sm uppercase tracking-wider bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={p1Locked || isDraftLockedWaiting}
+                  onClick={handleConfirmCurrentAction}
+                  className={`esports-btn-sm w-full min-h-[52px] px-7 font-esports text-sm flex items-center justify-center gap-2 whitespace-nowrap leading-none ${
+                    p1Locked || isDraftLockedWaiting
+                      ? 'bg-[#081F18] text-[#10B981] cursor-default font-bold uppercase tracking-wider'
+                      : 'btn-arena-primary cursor-pointer'
+                  }`}
                 >
-                  {isDraftLockedWaiting ? (
-                    <>
-                      <Lock className="w-4 h-4" />
-                      <span>{lockButtonLabel}</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{lockButtonLabel}</span>
-                    </>
-                  )}
+                  <Play className="w-4 h-4 fill-current relative z-10 shrink-0" />
+                  <span className="relative z-10">
+                    {p1Locked || isDraftLockedWaiting
+                      ? opponentDraftLocked
+                        ? 'LAUNCHING...'
+                        : 'LOCKED · WAITING...'
+                      : 'LOCK IN'}
+                  </span>
                 </button>
+              </div>
+            ) : (
+              <div
+                className={`esports-frame-sm flex-1 ${
+                  activeTurnSide === 'p1' ? 'esports-frame-primary' : 'esports-frame-p2'
+                }`}
+              >
+                <button
+                  id="confirm-btn"
+                  type="button"
+                  onClick={handleConfirmCurrentAction}
+                  className={`esports-btn-sm w-full min-h-[52px] px-7 text-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap leading-none ${
+                    activeTurnSide === 'p1'
+                      ? 'btn-arena-primary'
+                      : 'btn-arena-primary-p2'
+                  }`}
+                >
+                  <Play className="w-4 h-4 fill-current relative z-10 shrink-0" />
+                  <span className="relative z-10">
+                    {autoPickP2
+                      ? 'LOCK IN'
+                      : activeTurnSide === 'p1'
+                      ? 'LOCK IN CPU 1'
+                      : 'LOCK IN CPU 2'}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        /* Optional Full Roster Browse Mode (only when user switches Roster View in Match Options) */
+        <div className="w-full max-w-4xl mx-auto my-auto flex flex-col gap-4">
+          <div className="max-h-[38dvh] overflow-y-auto pr-1 grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+            {filteredBalls.map((ball) => {
+              const meta = visualMeta[ball.id] || {
+                color: '#38bdf8',
+                glowColor: '#0284c7',
+                emoji: '⚔️',
+                speed: '9.2 u/s',
+                mass: '32 kg',
+                libraryDescription: '',
+              };
+              const roleTag = getArchetypePhysicsProfile(ball.id).shortTag;
+              const isFocused = inspectedBallId === ball.id;
+              const isP1Selected = p1Drafting === ball.id;
+              const isP2Selected = isCpuVsCpu && p2Drafting === ball.id;
+              const isLit = isFocused || isP1Selected || isP2Selected;
+
+              const rimColor =
+                isP1Selected && isP2Selected
+                  ? '#c084fc'
+                  : isP1Selected || isFocused
+                  ? meta.color
+                  : isP2Selected
+                  ? '#fb923c'
+                  : null;
+
+              return (
+                <div
+                  key={ball.id}
+                  style={
+                    rimColor
+                      ? {
+                          background: rimColor,
+                          filter: `drop-shadow(0 8px 16px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 12px ${rimColor}44)`,
+                        }
+                      : undefined
+                  }
+                  className={`esports-frame-sm ${!rimColor ? 'esports-frame-slab' : ''}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleCardSelect(ball.id)}
+                    onMouseEnter={() => setHoveredBallId(ball.id)}
+                    onMouseLeave={() => setHoveredBallId(null)}
+                    className={`esports-btn-sm px-3 py-3 flex flex-col items-center justify-center gap-1 transition-colors duration-150 cursor-pointer active:scale-[0.98] ${
+                      isLit
+                        ? 'bg-[#1D283D]'
+                        : 'bg-[#0E131F] hover:bg-[#161E2E]'
+                    }`}
+                  >
+                    <ArchetypePreviewCanvas
+                      archetypeId={ball.id}
+                      primaryColor={meta.color}
+                      glowColor={meta.glowColor}
+                      emoji={meta.emoji}
+                      size={48}
+                      isSelected={isLit}
+                      animate={isLit}
+                    />
+                    <span className="text-xs font-bold text-[#F8FAFC] text-center truncate w-full mt-1">
+                      {ball.name}
+                    </span>
+                    <span className="text-[10px] font-medium text-[#94A3B8] text-center truncate w-full">
+                      {roleTag}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="esports-shadow-wrap">
+            <div className="esports-cut esports-surface p-5 flex flex-col gap-3.5">
+              {previewBall && (
+                <>
+                  <div className="flex items-center gap-4 min-w-0">
+                    <ArchetypePreviewCanvas
+                      archetypeId={previewBall.id}
+                      primaryColor={previewMeta.color}
+                      glowColor={previewMeta.glowColor}
+                      emoji={previewMeta.emoji}
+                      size={54}
+                      isSelected={true}
+                      animate={true}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h3 className="fighting-header text-xl text-white tracking-wide truncate">
+                          {previewBall.name}
+                        </h3>
+                        {!isPreviewLockedOwned && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-amber-300 shrink-0">
+                            <Lock className="w-3 h-3" /> Locked
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-1">
+                        {previewBall.id === 'capedbaldy'
+                          ? 'Deals 14 DMG. Below 20 HP, enters Angry Stance and deals 9999 DMG.'
+                          : previewPower.powerOneLiner}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 py-3 border-y border-white/10">
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="text-slate-400 font-medium">Mass</span>
+                        <span className="font-mono font-bold text-white tabular-nums">
+                          {previewStatBars.massLabel}
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-black/60 overflow-hidden">
+                        <div
+                          className="h-full bg-orange-400"
+                          style={{ width: `${previewStatBars.massPct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="text-slate-400 font-medium">Speed</span>
+                        <span className="font-mono font-bold text-white tabular-nums">
+                          {previewStatBars.speedLabel}
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-black/60 overflow-hidden">
+                        <div
+                          className="h-full bg-cyan-400"
+                          style={{ width: `${previewStatBars.speedPct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="text-slate-400 font-medium">Curve</span>
+                        <span className="font-mono font-bold text-white tabular-nums">
+                          {previewStatBars.curveLabel}
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-black/60 overflow-hidden">
+                        <div
+                          className="h-full bg-violet-400"
+                          style={{ width: `${previewStatBars.curvePct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </>
               )}
 
-              <p className="text-[11px] text-slate-400 text-center">
-                {isOnlineMode
-                  ? 'Tip: Double-click any ball card to lock in immediately.'
-                  : 'Tip: Double-click any card to lock that player’s selection.'}
-              </p>
+              <div className="flex items-center gap-2.5">
+                <div className="esports-frame-sm esports-frame-slab shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('pool')}
+                    className="btn-arena-utility esports-btn-sm min-h-[52px] px-5 text-xs text-[#F8FAFC] cursor-pointer whitespace-nowrap leading-none"
+                  >
+                    3-Ball Draft
+                  </button>
+                </div>
+                <div
+                  className={`esports-frame-sm flex-1 ${
+                    activeTurnSide === 'p1' ? 'esports-frame-primary' : 'esports-frame-p2'
+                  }`}
+                >
+                  <button
+                    id="confirm-btn"
+                    type="button"
+                    onClick={handleConfirmCurrentAction}
+                    className={`esports-btn-sm w-full min-h-[52px] px-7 text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap leading-none ${
+                      activeTurnSide === 'p1'
+                        ? 'btn-arena-primary'
+                        : 'btn-arena-primary-p2'
+                    }`}
+                  >
+                    <Play className="w-4 h-4 fill-current relative z-10 shrink-0" />
+                    <span className="relative z-10">
+                      {autoPickP2
+                        ? 'LOCK IN'
+                        : activeTurnSide === 'p1'
+                        ? 'LOCK IN CPU 1'
+                        : 'LOCK IN CPU 2'}
+                    </span>
+                  </button>
+                </div>
+              </div>
             </div>
-          </aside>
+          </div>
         </div>
-      </div>
-    </section>
+      )}
+
+      {/* Collapsed Match Options Modal (Closed by default) */}
+      {!isOnlineMode && isMatchOptionsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07090E]/80 backdrop-blur-[4px] p-4"
+          onClick={() => setIsMatchOptionsOpen(false)}
+        >
+          <div className="esports-shadow-wrap w-full max-w-lg">
+            <div
+              className="esports-cut esports-surface w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 flex flex-col gap-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-white/12 pb-3">
+                <div className="flex items-center gap-2">
+                  <Settings2 className="w-4 h-4 text-[#38BDF8]" />
+                  <h3 className="font-esports text-sm font-bold text-[#F8FAFC]">
+                    Match Options
+                  </h3>
+                </div>
+                <div className="esports-frame-sm esports-frame-slab shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsMatchOptionsOpen(false)}
+                    aria-label="Close Match Options"
+                    className="esports-btn-sm btn-arena-utility w-11 h-11 text-[#94A3B8] hover:text-[#F8FAFC] flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter Input */}
+              <div className="grid grid-cols-1 gap-2.5">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter balls..."
+                    className="esports-cut-sm w-full min-h-[44px] pl-8 pr-3 py-2 bg-[#07090E] border border-white/15 text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#38BDF8]"
+                  />
+                </div>
+            </div>
+
+            {/* Quick Actions Row */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="esports-frame-sm esports-frame-slab">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleRandomPick();
+                    setIsMatchOptionsOpen(false);
+                  }}
+                  className="btn-arena-utility esports-btn-sm min-h-[44px] px-4 py-2 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap leading-none"
+                >
+                  <Dices className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <span>Random</span>
+                </button>
+              </div>
+              {onLaunchMirrorMatch && (
+                <div className="esports-frame-sm esports-frame-slab">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetBallId =
+                        p1Drafting || inspectedBallId || balls[0]?.id || 'standard';
+                      setIsMatchOptionsOpen(false);
+                      onLaunchMirrorMatch(targetBallId);
+                    }}
+                    className="btn-arena-utility esports-btn-sm min-h-[44px] px-4 py-2 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap leading-none"
+                  >
+                    <span>🪞 Mirror</span>
+                  </button>
+                </div>
+              )}
+              {onLaunchMysteryDuel && (
+                <div className="esports-frame-sm esports-frame-slab">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pool = balls.filter(
+                        (b) => b.id !== 'capedbaldy' && unlockedBalls.includes(b.id)
+                      );
+                      const safePool = pool.length >= 2 ? pool : balls;
+                      const pick1 =
+                        safePool[Math.floor(Math.random() * safePool.length)]?.id || 'standard';
+                      const remaining = safePool.filter((b) => b.id !== pick1);
+                      const pick2 =
+                        (remaining.length > 0 ? remaining : safePool)[
+                          Math.floor(
+                            Math.random() * (remaining.length > 0 ? remaining.length : safePool.length)
+                          )
+                        ]?.id || pick1;
+                      const randomLayout = Math.floor(Math.random() * 5);
+                      setIsMatchOptionsOpen(false);
+                      onLaunchMysteryDuel(pick1, pick2, randomLayout);
+                    }}
+                    className="btn-arena-utility esports-btn-sm min-h-[44px] px-4 py-2 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap leading-none"
+                  >
+                    <span>🎲 Mystery</span>
+                  </button>
+                </div>
+              )}
+              <div className="esports-frame-sm esports-frame-slab">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMatchOptionsOpen(false);
+                    onOpenLibrary();
+                  }}
+                  className="btn-arena-utility esports-btn-sm min-h-[44px] px-4 py-2 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap leading-none"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>Library</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Roster View & Starting HP */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="esports-frame-sm esports-frame-slab">
+                <div className="esports-cut-sm w-full p-3.5 bg-[#0A0F1A] space-y-2">
+                  <span className="text-[11px] font-esports font-bold uppercase tracking-wider text-slate-400 block">
+                    Roster View
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {(['pool', 'all', 'unlocked'] as DraftPoolFilter[]).map((mode) => (
+                      <div
+                        key={mode}
+                        className={`esports-frame-sm flex-1 ${
+                          filterMode === mode ? 'esports-frame-primary' : 'esports-frame-slab'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setFilterMode(mode)}
+                          className={`esports-btn-sm min-h-[44px] py-2 px-3 text-xs font-bold capitalize transition cursor-pointer whitespace-nowrap leading-none ${
+                            filterMode === mode
+                              ? 'bg-[#38BDF8] text-[#07090E]'
+                              : 'bg-[#0E131F] text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {mode === 'pool' ? '3-Pick' : mode}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="esports-frame-sm esports-frame-slab">
+                <div className="esports-cut-sm w-full p-3.5 bg-[#0A0F1A] space-y-2">
+                  <span className="text-[11px] font-esports font-bold uppercase tracking-wider text-slate-400 block">
+                    Starting HP
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {[50, 100, 250].map((hp) => (
+                      <div
+                        key={hp}
+                        className={`esports-frame-sm flex-1 ${
+                          startingHealth === hp ? 'esports-frame-primary' : 'esports-frame-slab'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onChangeStartingHealth(hp)}
+                          className={`esports-btn-sm min-h-[44px] py-2 px-3 text-xs font-mono font-bold transition cursor-pointer whitespace-nowrap leading-none ${
+                            startingHealth === hp
+                              ? 'bg-[#38BDF8] text-[#07090E]'
+                              : 'bg-[#0E131F] text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {hp}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Match Format Selector */}
+            {onChangeLocalMatchFormat && !isGauntlet && (
+              <div className="esports-frame-sm esports-frame-slab">
+                <div className="esports-cut-sm w-full p-3.5 bg-[#0A0F1A] space-y-2">
+                  <span className="text-[11px] font-esports font-bold uppercase tracking-wider text-slate-400 block">
+                    Match Format
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {LOCAL_MATCH_FORMAT_SPECS.map((fmt) => (
+                      <div
+                        key={fmt.id}
+                        className={`esports-frame-sm ${
+                          localMatchFormat === fmt.id ? 'esports-frame-primary' : 'esports-frame-slab'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onChangeLocalMatchFormat(fmt.id)}
+                          className={`esports-btn-sm min-h-[44px] py-2 px-3 text-xs font-bold transition cursor-pointer whitespace-nowrap leading-none ${
+                            localMatchFormat === fmt.id
+                              ? 'bg-[#38BDF8] text-[#07090E]'
+                              : 'bg-[#0E131F] text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {fmt.label}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Player Name */}
+            <div className="grid grid-cols-1 gap-2.5">
+              <div className="esports-frame-sm esports-frame-slab">
+                <div className="esports-cut-sm w-full p-3.5 bg-[#0A0F1A] space-y-1.5">
+                  <label className="text-[10px] font-esports font-bold uppercase tracking-wider text-sky-400 block">
+                    Player Name
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={12}
+                    value={p1Name}
+                    onChange={(e) => onChangeP1Name(sanitizeLocalPlayerNameInput(e.target.value))}
+                    placeholder="Player 1"
+                    className="esports-cut-sm w-full min-h-[44px] px-3.5 py-2 bg-[#07090E] border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#38BDF8]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Arena Pool & Layout */}
+            {onChangeArenaLayout && (
+              <div className="esports-frame-sm esports-frame-slab">
+                <div className="esports-cut-sm w-full p-3.5 bg-[#0A0F1A] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-esports font-bold uppercase tracking-wider text-slate-400">
+                      Arena Layout &amp; Override
+                    </span>
+                    {onToggleAutoRotateArena && (
+                      <div
+                        className={`esports-frame-sm shrink-0 ${
+                          autoRotateArena ? 'esports-frame-emerald' : 'esports-frame-slab'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={onToggleAutoRotateArena}
+                          className={`esports-btn-sm min-h-[40px] px-4 py-1.5 text-[11px] font-bold transition cursor-pointer whitespace-nowrap leading-none ${
+                            autoRotateArena
+                              ? 'bg-[#081F18] text-emerald-200'
+                              : 'bg-[#0E131F] text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          Auto-Rotate: {autoRotateArena ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 max-h-32 overflow-y-auto pr-1">
+                    {ARENAS.map((arena) => (
+                      <div
+                        key={arena.id}
+                        className={`esports-frame-sm ${
+                          selectedArenaChoice === arena.id ? 'esports-frame-primary' : 'esports-frame-slab'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onChangeArena(arena.id)}
+                          className={`esports-btn-sm min-h-[44px] px-3.5 py-2 text-[11px] font-bold text-left truncate transition cursor-pointer leading-none ${
+                            selectedArenaChoice === arena.id
+                              ? 'bg-[#38BDF8] text-[#07090E]'
+                              : 'bg-[#0E131F] text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {arena.name}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <ArenaLayoutSelector
+                    selectedLayout={selectedArenaLayout}
+                    onSelectLayout={onChangeArenaLayout}
+                    surface={selectedArenaChoice}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Local Mutators */}
+            {onToggleLocalMutator && (
+              <div className="esports-frame-sm esports-frame-slab">
+                <div className="esports-cut-sm w-full p-3.5 bg-[#0A0F1A] space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-esports font-bold uppercase tracking-wider text-slate-400">
+                      Arena Mutators
+                    </span>
+                    {anyMutatorActive && onResetLocalMutators && (
+                      <div className="esports-frame-sm esports-frame-crimson">
+                        <button
+                          type="button"
+                          onClick={onResetLocalMutators}
+                          className="btn-arena-danger esports-btn-sm min-h-[36px] px-3 py-1 text-[10px] font-bold cursor-pointer whitespace-nowrap leading-none"
+                        >
+                          Reset
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {LOCAL_MUTATOR_SPECS.map((spec) => {
+                      const active = Boolean(localMutators[spec.id]);
+                      return (
+                        <div
+                          key={spec.id}
+                          className={`esports-frame-sm ${
+                            active ? 'esports-frame-gold' : 'esports-frame-slab'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onToggleLocalMutator(spec.id)}
+                            className={`esports-btn-sm min-h-[44px] px-3.5 py-2 text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                              active
+                                ? 'bg-[#251A09] text-amber-200'
+                                : 'bg-[#0E131F] text-slate-300 hover:text-white'
+                            }`}
+                          >
+                            <span className="text-xs font-bold truncate">
+                              {spec.emoji} {spec.label}
+                            </span>
+                            <span
+                              className={`esports-cut-sm px-2 py-0.5 text-[10px] font-mono font-bold shrink-0 ${
+                                active
+                                  ? 'bg-[#FBBF24] text-[#07090E]'
+                                  : 'bg-[#07090E] text-slate-400'
+                              }`}
+                            >
+                              {active ? 'ON' : 'OFF'}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Footer inside Match Options */}
+            <div className="flex items-center justify-between pt-2 border-t border-white/10 gap-2">
+              <div className="flex items-center gap-2">
+                {onOpenRosterGuide && (
+                  <div className="esports-frame-sm esports-frame-slab">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMatchOptionsOpen(false);
+                        onOpenRosterGuide();
+                      }}
+                      className="btn-arena-utility esports-btn-sm min-h-[44px] px-5 py-2 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap leading-none"
+                    >
+                      Roster Guide
+                    </button>
+                  </div>
+                )}
+                <div className="esports-frame-sm esports-frame-slab">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const shareUrl = buildShareableSetupUrl({
+                        ballId: p1Drafting || inspectedBallId || 'standard',
+                        arenaChoice: selectedArenaChoice === 'Ice' ? 'Ice' : 'Default',
+                        arenaTheme,
+                        arenaLayout: selectedArenaLayout,
+                      });
+                      if (!shareUrl) return;
+                      try {
+                        await navigator.clipboard.writeText(shareUrl);
+                        setSetupCopied(true);
+                        if (setupCopyTimerRef.current !== null) {
+                          window.clearTimeout(setupCopyTimerRef.current);
+                        }
+                        setupCopyTimerRef.current = window.setTimeout(() => {
+                          setSetupCopied(false);
+                        }, 1800);
+                      } catch {
+                        // ignore clipboard failure
+                      }
+                    }}
+                    className="btn-arena-utility esports-btn-sm min-h-[44px] px-5 py-2 text-xs font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap leading-none"
+                  >
+                    {setupCopied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Share Setup</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <div className="esports-frame-sm esports-frame-primary shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsMatchOptionsOpen(false)}
+                  className="btn-arena-primary esports-btn-sm min-h-[48px] px-7 py-2 text-xs cursor-pointer whitespace-nowrap leading-none"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 

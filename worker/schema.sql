@@ -27,7 +27,6 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username COLLATE NOCASE);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub);
-CREATE INDEX IF NOT EXISTS idx_users_elo_rating ON users(elo_rating DESC, wins DESC);
 
 -- Server-authoritative online match registry & settlement ledger
 CREATE TABLE IF NOT EXISTS matches (

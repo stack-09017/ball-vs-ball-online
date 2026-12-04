@@ -474,90 +474,93 @@ function toPublicUser(row: UserRow): PublicUser {
 
 let usersGoogleSchemaEnsured = false;
 
+async function ensureUserColumn(
+  db: WorkerD1Database,
+  cols: Set<string>,
+  name: string,
+  statement: string,
+): Promise<void> {
+  if (cols.has(name)) return;
+
+  try {
+    await db.prepare(statement).run();
+    cols.add(name);
+  } catch (error) {
+    const info = await db.prepare('PRAGMA table_info(users)').all<{ name?: string }>();
+    const columnExists = (info.results || []).some((column) => column.name === name);
+    if (!columnExists) throw error;
+    cols.add(name);
+  }
+}
+
 async function ensureUsersGoogleSchema(db: WorkerD1Database): Promise<void> {
   if (usersGoogleSchemaEnsured) return;
-  try {
-    const info = await db.prepare('PRAGMA table_info(users)').all<{ name?: string }>();
-    const cols = new Set((info.results || []).map((c) => String(c.name || '')));
-    if (!cols.has('google_sub')) {
-      await db.prepare('ALTER TABLE users ADD COLUMN google_sub TEXT').run();
-    }
-    if (!cols.has('avatar_url')) {
-      await db.prepare('ALTER TABLE users ADD COLUMN avatar_url TEXT').run();
-    }
-    if (!cols.has('encrypted_balance')) {
-      await db.prepare('ALTER TABLE users ADD COLUMN encrypted_balance TEXT').run();
-    }
-    if (!cols.has('guest_hmac')) {
-      await db.prepare('ALTER TABLE users ADD COLUMN guest_hmac TEXT').run();
-    }
-    if (!cols.has('selected_character_id')) {
-      await db
-        .prepare("ALTER TABLE users ADD COLUMN selected_character_id TEXT NOT NULL DEFAULT 'cyberstriker'")
-        .run();
-    }
-    if (!cols.has('wins')) {
-      await db.prepare('ALTER TABLE users ADD COLUMN wins INTEGER NOT NULL DEFAULT 0').run();
-    }
-    if (!cols.has('losses')) {
-      await db.prepare('ALTER TABLE users ADD COLUMN losses INTEGER NOT NULL DEFAULT 0').run();
-    }
-    if (!cols.has('elo_rating')) {
-      await db
-        .prepare(`ALTER TABLE users ADD COLUMN elo_rating INTEGER NOT NULL DEFAULT ${DEFAULT_ELO_RATING}`)
-        .run();
-    }
-    await db
-      .prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)')
-      .run();
-    await db
-      .prepare('CREATE INDEX IF NOT EXISTS idx_users_elo_rating ON users(elo_rating DESC, wins DESC)')
-      .run();
-    await db
-      .prepare(
-        `CREATE TABLE IF NOT EXISTS matches (
-          id TEXT PRIMARY KEY,
-          room_key_hash TEXT NOT NULL,
-          p1_user_id TEXT NOT NULL,
-          p2_user_id TEXT NOT NULL,
-          arena_id TEXT NOT NULL,
-          match_seed INTEGER NOT NULL DEFAULT 1337,
-          status TEXT NOT NULL DEFAULT 'ACTIVE',
-          started_at TEXT NOT NULL DEFAULT (datetime('now')),
-          ended_at TEXT,
-          duration_sec REAL NOT NULL DEFAULT 0,
-          winner_user_id TEXT,
-          winner_reward INTEGER NOT NULL DEFAULT 0,
-          loser_reward INTEGER NOT NULL DEFAULT 0,
-          p1_telemetry TEXT,
-          p2_telemetry TEXT
-        )`
-      )
-      .run();
-    await db
-      .prepare(
-        `CREATE TABLE IF NOT EXISTS local_sync_ledger (
-          id TEXT PRIMARY KEY,
-          user_id TEXT NOT NULL,
-          match_id TEXT NOT NULL,
-          coins_awarded INTEGER NOT NULL DEFAULT 0 CHECK (coins_awarded >= 0),
-          duration_sec REAL NOT NULL DEFAULT 0,
-          did_win INTEGER NOT NULL DEFAULT 0,
-          had_ko INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL DEFAULT (datetime('now'))
-        )`
-      )
-      .run();
-    await db
-      .prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_local_sync_user_match ON local_sync_ledger(user_id, match_id)')
-      .run();
-    await db
-      .prepare('CREATE INDEX IF NOT EXISTS idx_local_sync_user_created ON local_sync_ledger(user_id, created_at DESC)')
-      .run();
-    usersGoogleSchemaEnsured = true;
-  } catch {
-    // Fallback if ALTER raced across workers; re-check next call
-  }
+  const info = await db.prepare('PRAGMA table_info(users)').all<{ name?: string }>();
+  const cols = new Set((info.results || []).map((column) => String(column.name || '')));
+
+  await ensureUserColumn(db, cols, 'google_sub', 'ALTER TABLE users ADD COLUMN google_sub TEXT');
+  await ensureUserColumn(db, cols, 'avatar_url', 'ALTER TABLE users ADD COLUMN avatar_url TEXT');
+  await ensureUserColumn(db, cols, 'encrypted_balance', 'ALTER TABLE users ADD COLUMN encrypted_balance TEXT');
+  await ensureUserColumn(db, cols, 'guest_hmac', 'ALTER TABLE users ADD COLUMN guest_hmac TEXT');
+  await ensureUserColumn(
+    db,
+    cols,
+    'selected_character_id',
+    "ALTER TABLE users ADD COLUMN selected_character_id TEXT NOT NULL DEFAULT 'cyberstriker'",
+  );
+  await ensureUserColumn(db, cols, 'wins', 'ALTER TABLE users ADD COLUMN wins INTEGER NOT NULL DEFAULT 0');
+  await ensureUserColumn(db, cols, 'losses', 'ALTER TABLE users ADD COLUMN losses INTEGER NOT NULL DEFAULT 0');
+  await ensureUserColumn(
+    db,
+    cols,
+    'elo_rating',
+    `ALTER TABLE users ADD COLUMN elo_rating INTEGER NOT NULL DEFAULT ${DEFAULT_ELO_RATING}`,
+  );
+
+  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_users_elo_rating ON users(elo_rating DESC, wins DESC)').run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS matches (
+        id TEXT PRIMARY KEY,
+        room_key_hash TEXT NOT NULL,
+        p1_user_id TEXT NOT NULL,
+        p2_user_id TEXT NOT NULL,
+        arena_id TEXT NOT NULL,
+        match_seed INTEGER NOT NULL DEFAULT 1337,
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        started_at TEXT NOT NULL DEFAULT (datetime('now')),
+        ended_at TEXT,
+        duration_sec REAL NOT NULL DEFAULT 0,
+        winner_user_id TEXT,
+        winner_reward INTEGER NOT NULL DEFAULT 0,
+        loser_reward INTEGER NOT NULL DEFAULT 0,
+        p1_telemetry TEXT,
+        p2_telemetry TEXT
+      )`
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS local_sync_ledger (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        match_id TEXT NOT NULL,
+        coins_awarded INTEGER NOT NULL DEFAULT 0 CHECK (coins_awarded >= 0),
+        duration_sec REAL NOT NULL DEFAULT 0,
+        did_win INTEGER NOT NULL DEFAULT 0,
+        had_ko INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+  await db
+    .prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_local_sync_user_match ON local_sync_ledger(user_id, match_id)')
+    .run();
+  await db
+    .prepare('CREATE INDEX IF NOT EXISTS idx_local_sync_user_created ON local_sync_ledger(user_id, created_at DESC)')
+    .run();
+  usersGoogleSchemaEnsured = true;
 }
 
 const USER_SELECT_COLUMNS =

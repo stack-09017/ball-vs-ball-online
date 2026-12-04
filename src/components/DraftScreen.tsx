@@ -187,6 +187,7 @@ export const DraftScreen: React.FC<DraftScreenProps> = ({
   const [hoveredBallId, setHoveredBallId] = useState<string | null>(null);
   const [isMatchOptionsOpen, setIsMatchOptionsOpen] = useState<boolean>(false);
   const [isSpinningRoulette, setIsSpinningRoulette] = useState<boolean>(false);
+  const [onlineLockError, setOnlineLockError] = useState<string | null>(null);
   const [shuffleGeneration, setShuffleGeneration] = useState<number>(0);
   const [setupCopied, setSetupCopied] = useState<boolean>(false);
   const setupCopyTimerRef = useRef<number | null>(null);
@@ -387,23 +388,21 @@ export const DraftScreen: React.FC<DraftScreenProps> = ({
         : draftPoolIds[0];
       if (!safeOnlinePick) return;
 
-      onOnlineLockStarted(safeOnlinePick);
-      const chosenArena = selectedArenaChoice || 'cyber_grid';
-      emitWsEvent('select_fighter', {
-        room: onlineRoomId,
-        role: onlineRole,
+      const sent = emitWsEvent('lock_draft', {
+        roomId: onlineRoomId,
+        playerSide: onlineRole === 'Player 2' ? 'p2' : 'p1',
+        ballId: safeOnlinePick,
         username,
-        ballType: safeOnlinePick,
-        arena: chosenArena,
+        name: username,
         startingHealth,
       });
-      emitWsEvent('draft_lock', {
-        room: onlineRoomId,
-        role: onlineRole,
-        ballType: safeOnlinePick,
-        arena: chosenArena,
-        startingHealth,
-      });
+      if (!sent) {
+        setOnlineLockError('Connection lost before your pick was sent. Reconnect, then lock again.');
+        return;
+      }
+
+      setOnlineLockError(null);
+      onOnlineLockStarted(safeOnlinePick);
       return;
     }
 
@@ -792,6 +791,12 @@ export const DraftScreen: React.FC<DraftScreenProps> = ({
               })}
             </div>
           </div>
+
+          {onlineLockError && (
+            <p role="alert" className="w-full max-w-lg mx-auto text-sm text-center text-[#F87171]">
+              {onlineLockError}
+            </p>
+          )}
 
           {/* Bottom Bar: Centered Molten Gold Reroll (Cost: 25) + Electric LOCK IN */}
           <div className="w-full max-w-lg mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pb-1">

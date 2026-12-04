@@ -51536,10 +51536,13 @@ export default function App() {
       } else {
         setP1BallType(chosenId);
       }
-      applyActiveArena(selectedArenaChoice || 'Default');
-      setMatchStatus('DRAFT LOCKED · WAITING FOR OPPONENT...');
+      const authoritativeArena = onlineRouletteArenaRef.current;
+      if (authoritativeArena) applyActiveArena(authoritativeArena.id);
+      onlinePreMatchStageRef.current = 'arena_roulette';
+      setOnlinePreMatchStage('arena_roulette');
+      setMatchStatus('LOCKED IN · SPINNING ARENA ROULETTE...');
     },
-    [onlineRole, playSound, selectedArenaChoice, applyActiveArena]
+    [onlineRole, playSound, applyActiveArena]
   );
 
   // Library / Roster Card Click Handler
